@@ -601,8 +601,26 @@ class _StackView extends StatefulWidget {
 }
 
 class _StackViewState extends State<_StackView> with TickerProviderStateMixin {
-  late final AnimationController _c = AnimationController.unbounded(vsync: this)..addListener(() => setState(() {}));
+  late final AnimationController _c = AnimationController.unbounded(vsync: this)..addListener(_onMove);
   double _start = 0;
+
+  /// The album last ticked at the front (#79: one tick per album, while dragging and settling), and
+  /// when, so a fast fling doesn't run the ticks together.
+  int _ticked = 0;
+  final Stopwatch _sinceTick = Stopwatch()..start();
+  static const _tickGap = Duration(milliseconds: 40);
+
+  void _onMove() {
+    final i = _front; // clamped, so pulling past either end doesn't tick
+    if (i != _ticked) {
+      _ticked = i;
+      if (_sinceTick.elapsed >= _tickGap) {
+        HapticFeedback.selectionClick();
+        _sinceTick.reset();
+      }
+    }
+    setState(() {});
+  }
   Offset _origin = Offset.zero;
 
   /// 0 → 1: the front album slides a little out of the stack (same size) once the stack has been
@@ -660,7 +678,6 @@ class _StackViewState extends State<_StackView> with TickerProviderStateMixin {
   void _settle(double raw) {
     _drop();
     final target = raw.round().clamp(0, n - 1).toDouble();
-    if (target.round() != _c.value.round()) HapticFeedback.selectionClick();
     final done = MediaQuery.of(context).disableAnimations
         ? Future<void>.sync(() => _c.value = target)
         : _c.animateTo(target, duration: const Duration(milliseconds: 460), curve: Curves.easeOutCubic);
