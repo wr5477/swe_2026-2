@@ -3,7 +3,8 @@
 #
 # Signing is automatic ("cloud signing"): Xcode makes the distribution certificate and the
 # profile itself, authenticated with an App Store Connect API key (role Admin).
-# Repository secrets (Settings → Secrets and variables → Actions):
+# Secrets live in the "testflight" environment (Settings → Environments), which only the main
+# branch can use, so a workflow on another branch can't read the key:
 #   ASC_KEY_ID      Key ID of the App Store Connect API key
 #   ASC_ISSUER_ID   Issuer ID shown above the keys
 #   ASC_KEY_P8      the whole text of the AuthKey_XXXX.p8 file
@@ -28,6 +29,7 @@ env:
 jobs:
   testflight:
     runs-on: macos-latest
+    environment: testflight
     timeout-minutes: 60
     defaults:
       run:
@@ -48,7 +50,7 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
         run: |
           if [ -z "$ASC_KEY_P8" ] || [ -z "$ASC_KEY_ID" ] || [ -z "$ASC_ISSUER_ID" ]; then
-            echo "::error::Set the ASC_KEY_P8, ASC_KEY_ID and ASC_ISSUER_ID repository secrets first."; exit 1
+            echo "::error::Set the ASC_KEY_P8, ASC_KEY_ID and ASC_ISSUER_ID secrets in the testflight environment first."; exit 1
           fi
           KEY="$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8"
           printf '%s\n' "$ASC_KEY_P8" > "$KEY"
