@@ -159,7 +159,8 @@ class _SearchViewState extends State<SearchView> {
                 child: TextField(
                   controller: _query,
                   autocorrect: false,
-                  autofocus: widget.initialQuery.isEmpty,
+                  // No keyboard on entry: it would cover the screen below (QA #88).
+                  autofocus: false,
                   textInputAction: TextInputAction.search,
                   onSubmitted: (_) => _search(),
                   style: TextStyle(color: t.textPrimary),

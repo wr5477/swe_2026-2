@@ -7,6 +7,7 @@ import '../app/platform_services.dart';
 import '../app/theme.dart';
 import '../core/llm.dart';
 import '../core/models.dart';
+import 'components.dart';
 import 'player_controls.dart';
 import 'song_actions.dart';
 
@@ -193,20 +194,24 @@ class _LineDetailViewState extends State<LineDetailView> {
               ),
             ),
             const SizedBox(width: 10),
+            // Explain again with the current engine, past the cache (QA #50). Saving the line
+            // stays on the star in the header.
             Expanded(
               child: FilledButton.icon(
-                onPressed: () {
-                  HapticFeedback.lightImpact();
-                  model.toggleSaved(widget.songID, widget.index);
-                },
+                onPressed: isLoading
+                    ? null
+                    : () {
+                        HapticFeedback.lightImpact();
+                        _load(engine: model.currentEngine());
+                      },
                 style: FilledButton.styleFrom(
                   backgroundColor: t.accent,
                   foregroundColor: t.onAccent,
                   minimumSize: const Size(0, 48),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
-                icon: Icon(saved ? Icons.star_rounded : Icons.star_outline_rounded, size: 18),
-                label: Text(saved ? tr('담은 문장에서 빼기') : tr('담기'), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+                label: Text(tr('다시 해석'), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
               ),
             ),
           ]),
@@ -233,7 +238,7 @@ class _LineDetailViewState extends State<LineDetailView> {
         ]),
       ]);
     } else {
-      children.add(_skeleton(t));
+      children.add(_loading(t));
     }
 
     final cloud = _availableCloudEngine;
@@ -263,15 +268,19 @@ class _LineDetailViewState extends State<LineDetailView> {
     );
   }
 
-  Widget _skeleton(AppTheme t) => Semantics(
+  /// While the AI writes the explanation: a spinning record in the explanation area (QA #50).
+  Widget _loading(AppTheme t) => Semantics(
         label: tr('해설을 불러오는 중'),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          for (final f in [0.4, 0.85, 0.6, 0.4, 0.85])
-            FractionallySizedBox(
-              widthFactor: f,
-              child: Container(height: 14, margin: const EdgeInsets.only(bottom: 10), decoration: BoxDecoration(color: t.surfaceRaised, borderRadius: BorderRadius.circular(4))),
-            ),
-        ]),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 24),
+          child: Center(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const SizedBox(width: 72, height: 72, child: SpinningRecord()),
+              const SizedBox(height: 14),
+              Text(tr('해설 만드는 중'), style: TextStyle(fontSize: 13, color: t.textSecondary)),
+            ]),
+          ),
+        ),
       );
 
   Widget _explanationBody(Explanation e) {

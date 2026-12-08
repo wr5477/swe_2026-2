@@ -57,6 +57,9 @@ class _PlayerViewState extends State<PlayerView> with TickerProviderStateMixin {
   TapRecorder? _rec;
   DateTime? _recFirstTap;
 
+  /// The "반주 중" marker above the first line, shown while recording before the first tap.
+  final _introKey = GlobalKey();
+
   String get id => widget.songID;
 
   @override
@@ -333,7 +336,19 @@ class _PlayerViewState extends State<PlayerView> with TickerProviderStateMixin {
       _recFirstTap = null;
       _following = true;
     });
-    WidgetsBinding.instance.addPostFrameCallback((_) => _placeList(0));
+    WidgetsBinding.instance.addPostFrameCallback((_) => _placeRecording());
+  }
+
+  /// While recording, the line just tapped sits in the middle (it is the one being sung);
+  /// before the first tap it is the intro ("반주 중") marker (QA #72).
+  void _placeRecording() {
+    final rec = _rec;
+    if (rec == null) return;
+    if (rec.next == 0) {
+      _placeContext(_introKey.currentContext);
+    } else {
+      _placeList(rec.next - 1);
+    }
   }
 
   /// The music app's position when it plays the song, otherwise seconds since the first tap.
@@ -352,7 +367,7 @@ class _PlayerViewState extends State<PlayerView> with TickerProviderStateMixin {
     final t = _recordTime(song);
     setState(() => rec.mark(t));
     if (!rec.done) {
-      _placeList(rec.next);
+      _placeRecording();
       return;
     }
     _model.saveTapTimings(id, rec.starts, now: rec.starts.last);
@@ -366,7 +381,8 @@ class _PlayerViewState extends State<PlayerView> with TickerProviderStateMixin {
     if (rec == null) return;
     setState(rec.undo);
     if (rec.next == 0) _recFirstTap = null;
-    _placeList(rec.next);
+    // The intro marker comes back after undoing the first tap: place it once it is laid out.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _placeRecording());
   }
 
   void _cancelRecording() => setState(() => _rec = null);
@@ -411,9 +427,10 @@ class _PlayerViewState extends State<PlayerView> with TickerProviderStateMixin {
   }
 
   /// Puts the current line at 42 % of the lyrics viewport, as in the prototype.
-  void _placeList(int index, {bool instant = false, double at = 0.42}) {
+  void _placeList(int index, {bool instant = false, double at = 0.42}) => _placeContext(_keys[index]?.currentContext, instant: instant, at: at);
+
+  void _placeContext(BuildContext? ctx, {bool instant = false, double at = 0.42}) {
     if (!mounted) return;
-    final ctx = _keys[index]?.currentContext;
     if (ctx == null) return;
     _programmaticScroll = true;
     Scrollable.ensureVisible(
@@ -476,7 +493,17 @@ class _PlayerViewState extends State<PlayerView> with TickerProviderStateMixin {
               padding: EdgeInsets.fromLTRB(21, c.maxHeight * 0.3, 13, c.maxHeight * 0.5),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [for (final line in lines) _lyricRow(model, song, lines, line, current, mode)],
+                children: [
+                  // Recording, before the first tap: the intro is playing, no line is sung yet.
+                  if (_rec?.next == 0)
+                    Padding(
+                      key: _introKey,
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      child: Text(tr('♪ 반주 중'),
+                          style: const TextStyle(fontSize: 18, height: 24 / 18, fontWeight: FontWeight.w700, letterSpacing: -0.36, color: PlayerPalette.fg)),
+                    ),
+                  for (final line in lines) _lyricRow(model, song, lines, line, current, mode),
+                ],
               ),
             ),
           ),
@@ -509,9 +536,11 @@ class _PlayerViewState extends State<PlayerView> with TickerProviderStateMixin {
 
   Widget _lyricRow(AppModel model, Song song, List<LyricLine> lines, LyricLine line, int? current, _Mode mode) {
     // In study-only or plain mode every line is readable at full strength; while recording, the
-    // line to tap next stands out.
+    // line just tapped (the one being sung) stands out (QA #72).
     final rec = _rec;
-    final active = rec != null ? line.index == rec.next : mode != _Mode.linkedSynced || line.index == current;
+    final active = rec != null ? line.index == rec.next - 1 : mode != _Mode.linkedSynced || line.index == current;
+    // While recording, a tapped line carries a bookmark: a thin red line with its start time.
+    final markedAt = rec != null && line.index < rec.next ? rec.starts[line.index] : null;
     final target = model.targetFor(id).code;
     final translation = model.translationSkipped(id) ? null : model.collection.translationText(id, line.index, target);
     final reading = model.readingOn(id) && !model.translationSkipped(id) ? model.collection.readingText(id, line.index, target) : null;
@@ -526,7 +555,8 @@ class _PlayerViewState extends State<PlayerView> with TickerProviderStateMixin {
     return Padding(
       key: _keys.putIfAbsent(line.index, GlobalKey.new),
       padding: const EdgeInsets.symmetric(vertical: 16),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      child: Stack(clipBehavior: Clip.none, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Expanded(
           child: Semantics(
             button: true,
@@ -645,6 +675,23 @@ class _PlayerViewState extends State<PlayerView> with TickerProviderStateMixin {
             ),
           ),
         ),
+        ]),
+        // The bookmark sits in the gap above the line, so the lyrics don't move when it appears.
+        if (markedAt != null) Positioned(left: 0, right: 0, top: -14, child: _bookmark(markedAt)),
+      ]),
+    );
+  }
+
+  static const _bookmarkRed = Color(0xFFFF4D4F);
+
+  Widget _bookmark(double seconds) {
+    final tenths = (seconds * 10).round();
+    final label = '${tenths ~/ 600}:${((tenths % 600) / 10).toStringAsFixed(1).padLeft(4, '0')}';
+    return IgnorePointer(
+      child: Row(children: [
+        Text(label, style: const TextStyle(fontSize: 10, height: 1, fontWeight: FontWeight.w700, color: _bookmarkRed)),
+        const SizedBox(width: 6),
+        Expanded(child: Container(height: 1, color: _bookmarkRed)),
       ]),
     );
   }
