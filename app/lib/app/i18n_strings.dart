@@ -625,6 +625,7 @@ const Map<String, Map<String, String>> uiStrings = {
     '음악 앱을 열지 못했어요. 음악 앱에서 직접 검색해 주세요.': 'Couldn\'t open the music app. Please search for the song there.',
     '{0}에서 ▶를 눌러 다시 재생해 주세요.': 'Tap ▶ in {0} to play again.',
     '음악 앱에서 ▶를 눌러 다시 재생해 주세요.': 'Tap ▶ in your music app to play again.',
+    '지금은 Apple Music만 Vinylo에서 재생을 조작할 수 있어요. 다른 앱도 곧 지원할게요.': 'For now, Vinylo can only control playback in Apple Music. Other apps are coming soon.',
   },
   'zh': {
     '신고하기': '举报',
@@ -1249,6 +1250,7 @@ const Map<String, Map<String, String>> uiStrings = {
     '음악 앱을 열지 못했어요. 음악 앱에서 직접 검색해 주세요.': '无法打开音乐应用。请在音乐应用中直接搜索。',
     '{0}에서 ▶를 눌러 다시 재생해 주세요.': '请在{0}中点击 ▶ 继续播放。',
     '음악 앱에서 ▶를 눌러 다시 재생해 주세요.': '请在音乐应用中点击 ▶ 继续播放。',
+    '지금은 Apple Music만 Vinylo에서 재생을 조작할 수 있어요. 다른 앱도 곧 지원할게요.': '目前 Vinylo 只能控制 Apple Music 的播放，其他应用即将支持。',
   },
   'ja': {
     '신고하기': '報告する',
@@ -1873,5 +1875,6 @@ const Map<String, Map<String, String>> uiStrings = {
     '음악 앱을 열지 못했어요. 음악 앱에서 직접 검색해 주세요.': '音楽アプリを開けませんでした。音楽アプリで直接検索してください。',
     '{0}에서 ▶를 눌러 다시 재생해 주세요.': '{0}で ▶ をタップして再生を再開してください。',
     '음악 앱에서 ▶를 눌러 다시 재생해 주세요.': '音楽アプリで ▶ をタップして再生を再開してください。',
+    '지금은 Apple Music만 Vinylo에서 재생을 조작할 수 있어요. 다른 앱도 곧 지원할게요.': '今は Vinylo で再生を操作できるのは Apple Music だけです。ほかのアプリも近日対応予定です。',
   },
 };

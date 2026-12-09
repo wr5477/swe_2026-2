@@ -35,7 +35,16 @@ class _MusicAppDialog extends StatelessWidget {
       await showMusicServicePicker(root.context);
       if (model.musicService == null) return;
     }
+    // Back in Vinylo, the lyrics run from 0 s (#104).
+    model.startOnReturn(song);
     await model.openInMusicService(song, model.musicService!);
+  }
+
+  /// The song is already on in the music app: the lyrics run from 0 s right away (#104).
+  void _listening(BuildContext context) {
+    final model = context.readModel;
+    Navigator.of(context).pop();
+    model.startElsewhere(song);
   }
 
   @override
@@ -80,7 +89,7 @@ class _MusicAppDialog extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               FilledButton(
-                onPressed: () => Navigator.of(context).pop(),
+                onPressed: () => _listening(context),
                 style: FilledButton.styleFrom(
                   backgroundColor: t.surfaceRaised,
                   foregroundColor: t.textPrimary,

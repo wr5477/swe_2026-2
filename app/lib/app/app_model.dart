@@ -700,6 +700,7 @@ class AppModel extends ChangeNotifier {
     } else if (state == AppLifecycleState.resumed) {
       _resumeUnfinishedJobs();
       refreshSourceConnection();
+      _startReturnedSong();
     }
   }
 
@@ -926,9 +927,45 @@ class AppModel extends ChangeNotifier {
 
   /// iOS plays in Vinylo only with Apple Music: chosen, or not chosen and Apple Music connected.
   Future<bool> get _playsInApp async {
-    final s = musicService;
-    if (s != null && s != MusicService.appleMusic) return false;
+    if (playsElsewhere) return false;
     return attachMusicApp();
+  }
+
+  /// iOS with another music app chosen (#104): Vinylo never starts Apple Music; the user plays
+  /// the song in their app and the lyrics run on the phone's clock.
+  bool get playsElsewhere {
+    final s = musicService;
+    return isIOS && s != null && s != MusicService.appleMusic;
+  }
+
+  /// The song the user went to play in their music app; it starts on the clock when they return.
+  String? _returnSongID;
+
+  /// "○○에서 틀고 올래요": the lyrics start from 0 s when the user comes back to Vinylo.
+  void startOnReturn(Song song) => _returnSongID = song.id;
+
+  /// "이미 듣고 있어요" or back from the music app: the lyrics run from 0 s, playing, unless a
+  /// music app Vinylo follows already reports the song.
+  void startElsewhere(Song song) {
+    _returnSongID = null;
+    if (isNowPlaying(song)) return;
+    startTapSync(song, 0);
+  }
+
+  void _startReturnedSong() {
+    final id = _returnSongID;
+    if (id == null) return;
+    _returnSongID = null;
+    final song = collection.song(id);
+    if (song != null) startElsewhere(song);
+  }
+
+  /// The controls moved only the lyrics' clock: the music app itself is not moved. Shown once,
+  /// not again while it is still up.
+  void _noteOtherAppControl() {
+    final m = tr('지금은 Apple Music만 Vinylo에서 재생을 조작할 수 있어요. 다른 앱도 곧 지원할게요.');
+    if (banner?.message == m) return;
+    showBanner(AppBanner(m));
   }
 
   /// Home → album → lyrics. The song starts where Vinylo can start it, unless it is already the
@@ -969,7 +1006,10 @@ class AppModel extends ChangeNotifier {
         return;
       }
     }
-    if (!await open(s.webSearch(q))) showBanner(AppBanner(tr('음악 앱을 열지 못했어요. 음악 앱에서 직접 검색해 주세요.')));
+    if (!await open(s.webSearch(q))) {
+      _returnSongID = null; // nothing opened: no return to wait for
+      showBanner(AppBanner(tr('음악 앱을 열지 못했어요. 음악 앱에서 직접 검색해 주세요.')));
+    }
   }
 
   // ── Server sync (metadata only: no lyrics, translations or covers) ──
@@ -1232,17 +1272,22 @@ class AppModel extends ChangeNotifier {
   }
 
   /// Moves [song] to [position] seconds; starts it (Spotify or practice mode) when it is not playing.
-  void seekSong(Song song, double position) {
+  /// Returns true when the user has to start it in their music app first (iOS, another app chosen,
+  /// #104): the screen then shows the "○○에서 틀고 올래요" dialog.
+  bool seekSong(Song song, double position) {
     final linked = isNowPlaying(song);
     final at = max(0.0, position);
     if (!linked && tapSynced(song)) {
       _tapSync!.seek(at);
       notifyListeners();
-      return;
+      // Only the lyrics moved; the other music app stays where it is (#104).
+      if (playsElsewhere) _noteOtherAppControl();
+      return false;
     }
+    if (!linked && playsElsewhere) return true;
     if (linked && !(source?.capabilities.contains(SourceCapability.seek) ?? true)) {
       showBanner(AppBanner(tr('이 음악 앱은 구간 이동을 지원하지 않아요.')));
-      return;
+      return false;
     }
     _seek = _SeekOverride(song.id, at, DateTime.now(), linked ? isPlayingSong(song) : true);
     notifyListeners();
@@ -1251,25 +1296,30 @@ class AppModel extends ChangeNotifier {
     } else {
       playSong(song, at: at);
     }
+    return false;
   }
 
-  void togglePlaySong(Song song) {
+  /// Plays or pauses [song]. Returns true when the user has to start it in their music app first
+  /// (iOS, another app chosen, #104): the screen then shows the "○○에서 틀고 올래요" dialog.
+  bool togglePlaySong(Song song) {
     if (!isNowPlaying(song) && !_seekValid(song) && tapSynced(song)) {
       final play = !_tapSync!.isPlaying;
       _tapSync!.setPlaying(play);
       notifyListeners();
       // iOS: the music app itself pauses and resumes too (QA #47).
       if (OtherAudio.supported) unawaited(play ? _resumeOtherApp() : OtherAudio.pauseOthers());
-      return;
+      return false;
     }
     if (!isNowPlaying(song) && !_seekValid(song)) {
+      if (playsElsewhere) return true;
       playSong(song);
-      return;
+      return false;
     }
     final playing = isPlayingSong(song);
     _seek = _SeekOverride(song.id, positionOf(song) ?? 0, DateTime.now(), !playing);
     notifyListeners();
     playing ? source?.pause() : source?.play();
+    return false;
   }
 
   /// The music app gets the "resume" signal; when nothing plays within 1.5 s it is opened, so one
@@ -1356,6 +1406,8 @@ class AppModel extends ChangeNotifier {
   /// the music app being followed is asked to find and play it. The screens switch at once and the
   /// music app confirms a moment later.
   Future<void> playSong(Song song, {double at = 0}) async {
+    // iOS with another app chosen: Apple Music is never started instead of it (#104).
+    if (playsElsewhere) return;
     _seek = _SeekOverride(song.id, at, DateTime.now(), true);
     notifyListeners();
     void fail(String message, {String? action, VoidCallback? onAction}) {

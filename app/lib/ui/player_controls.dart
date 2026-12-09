@@ -10,6 +10,7 @@ import '../app/theme.dart';
 import '../core/models.dart';
 import '../core/playback.dart';
 import 'components.dart';
+import 'music_app_dialog.dart';
 
 /// Colours of the controls: the dark player, or the themed line popup.
 class ControlColors {
@@ -85,7 +86,11 @@ class _PlaybackControlsState extends State<PlaybackControls> with SingleTickerPr
 
   void _seek(AppModel model, Song song, double target, double duration) {
     final t = target.clamp(0.0, duration);
-    model.seekSong(song, t);
+    if (model.seekSong(song, t)) {
+      // iOS, another app chosen: the song is started there first (#104).
+      showMusicAppDialog(context, song);
+      return;
+    }
     widget.onSeek?.call(t);
   }
 
@@ -118,7 +123,9 @@ class _PlaybackControlsState extends State<PlaybackControls> with SingleTickerPr
           child: InkWell(
             customBorder: const CircleBorder(),
             // Always enabled: plain-lyrics songs (common from Spotify) play too.
-            onTap: () => model.togglePlaySong(song),
+            onTap: () {
+              if (model.togglePlaySong(song)) showMusicAppDialog(context, song);
+            },
             child: SizedBox(
               width: widget.compact ? 48 : 60,
               height: widget.compact ? 48 : 60,

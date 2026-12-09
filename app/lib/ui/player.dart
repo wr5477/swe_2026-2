@@ -407,7 +407,11 @@ class _PlayerViewState extends State<PlayerView> with TickerProviderStateMixin {
   void _seekToLine(Song song, List<LyricLine> lines, LyricLine line) {
     final target = max(0.0, line.start! + song.offset);
     HapticFeedback.selectionClick();
-    _model.seekSong(song, target);
+    if (_model.seekSong(song, target)) {
+      // iOS, another app chosen: the song is started there first (#104).
+      showMusicAppDialog(context, song);
+      return;
+    }
     _onSeek(song, lines, target);
   }
 

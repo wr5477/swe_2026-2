@@ -10,6 +10,7 @@ import '../core/models.dart';
 import '../core/playback.dart';
 import 'components.dart';
 import 'covers.dart';
+import 'music_app_dialog.dart';
 
 /// Mini player docked on top of the tab bar: one full-width box in the theme colours with a
 /// progress line in the accent colour along its top edge. Tap → player (or search when the track is
@@ -109,7 +110,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
                   customBorder: const CircleBorder(),
                   onTap: () {
                     if (song != null) {
-                      model.togglePlaySong(song);
+                      if (model.togglePlaySong(song)) showMusicAppDialog(context, song);
                     } else {
                       playing ? model.source?.pause() : model.source?.play();
                     }
@@ -131,7 +132,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
 
   void _jump(AppModel model, Song? song, double position, double delta) {
     if (song != null) {
-      model.seekSong(song, position + delta);
+      if (model.seekSong(song, position + delta)) showMusicAppDialog(context, song);
     } else {
       model.source?.seek(max(0, position + delta));
     }
