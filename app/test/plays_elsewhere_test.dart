@@ -67,28 +67,35 @@ void main() {
     expect(model.isPlayingSong(song), isFalse);
   });
 
-  test('back from the music app, the lyrics run from 0 s, playing', () {
+  test('back from the music app, the lyrics run from 1 s, playing', () {
     model.startOnReturn(song);
     model.handleLifecycle(AppLifecycleState.resumed);
     expect(model.tapSynced(song), isTrue);
     expect(model.isPlayingSong(song), isTrue);
-    expect(model.positionOf(song), closeTo(0, 0.5));
+    expect(model.positionOf(song), closeTo(AppModel.returnStart, 0.3));
   });
 
   test('"이미 듣고 있어요" starts the lyrics from 0 s at once', () {
     model.startElsewhere(song);
     expect(model.isPlayingSong(song), isTrue);
-    expect(model.positionOf(song), closeTo(0, 0.5));
+    expect(model.positionOf(song), closeTo(0, 0.3));
   });
 
-  test('seeking on the clock moves only the lyrics and says once that the app is not moved', () {
+  test('seeking on the clock moves only the lyrics and says once per song screen that the app is not moved', () {
+    model.songScreenOpened();
     model.startElsewhere(song);
     expect(model.seekSong(song, 30), isFalse);
     expect(model.positionOf(song), closeTo(30, 0.5));
     final first = model.banner;
     expect(first, isNotNull);
+    expect(first!.message, 'Vinylo에서는 Apple Music 외의 앱은 재생과 멈춤만 지원하고 있어요. 더 많은 기능을 꼭 지원할 수 있도록 준비할게요.');
+    model.showBanner(null); // the note was closed
     model.seekSong(song, 40);
-    expect(model.banner, same(first));
+    expect(model.banner, isNull);
+    // Opening the song screen again: the note shows once more.
+    model.songScreenOpened();
+    model.seekSong(song, 50);
+    expect(model.banner, isNotNull);
   });
 
   test('with Apple Music chosen, play still starts it in Vinylo', () async {

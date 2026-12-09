@@ -73,6 +73,8 @@ class _PlayerViewState extends State<PlayerView> with TickerProviderStateMixin {
       if (_watched && _model.catchSongEnd(song)) _toTop();
       if (_currentIndex(_model, song, _model.collection.linesFor(id)) != _lastIndex) setState(() {});
     });
+    // The "only play and pause" note may show once on this song screen (QA #104).
+    context.readModel.songScreenOpened();
     if (widget.play) {
       WidgetsBinding.instance.addPostFrameCallback((_) async {
         final song = _model.collection.song(id);

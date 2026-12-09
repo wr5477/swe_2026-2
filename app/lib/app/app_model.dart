@@ -941,15 +941,19 @@ class AppModel extends ChangeNotifier {
   /// The song the user went to play in their music app; it starts on the clock when they return.
   String? _returnSongID;
 
-  /// "○○에서 틀고 올래요": the lyrics start from 0 s when the user comes back to Vinylo.
+  /// Where the lyrics start when the user comes back from the music app (QA #104): the song has
+  /// already been playing there for about this long.
+  static const returnStart = 1.0;
+
+  /// "○○에서 틀고 올래요": the lyrics start from [returnStart] when the user comes back to Vinylo.
   void startOnReturn(Song song) => _returnSongID = song.id;
 
-  /// "이미 듣고 있어요" or back from the music app: the lyrics run from 0 s, playing, unless a
-  /// music app Vinylo follows already reports the song.
-  void startElsewhere(Song song) {
+  /// "이미 듣고 있어요" (from 0 s) or back from the music app (from [returnStart]): the lyrics run
+  /// from [at], playing, unless a music app Vinylo follows already reports the song.
+  void startElsewhere(Song song, {double at = 0}) {
     _returnSongID = null;
     if (isNowPlaying(song)) return;
-    startTapSync(song, 0);
+    startTapSync(song, at);
   }
 
   void _startReturnedSong() {
@@ -957,15 +961,21 @@ class AppModel extends ChangeNotifier {
     if (id == null) return;
     _returnSongID = null;
     final song = collection.song(id);
-    if (song != null) startElsewhere(song);
+    if (song != null) startElsewhere(song, at: returnStart);
   }
 
-  /// The controls moved only the lyrics' clock: the music app itself is not moved. Shown once,
-  /// not again while it is still up.
+  /// Whether the "only play and pause" note was shown on the song screen that is open (QA #104).
+  bool _otherAppNoteShown = false;
+
+  /// A song screen opened: the note may be shown once more on it.
+  void songScreenOpened() => _otherAppNoteShown = false;
+
+  /// The controls moved only the lyrics' clock: the music app itself is not moved. Shown once
+  /// each time a song screen is opened.
   void _noteOtherAppControl() {
-    final m = tr('지금은 Apple Music만 Vinylo에서 재생을 조작할 수 있어요. 다른 앱도 곧 지원할게요.');
-    if (banner?.message == m) return;
-    showBanner(AppBanner(m));
+    if (_otherAppNoteShown) return;
+    _otherAppNoteShown = true;
+    showBanner(AppBanner(tr('Vinylo에서는 Apple Music 외의 앱은 재생과 멈춤만 지원하고 있어요. 더 많은 기능을 꼭 지원할 수 있도록 준비할게요.')));
   }
 
   /// Home → album → lyrics. The song starts where Vinylo can start it, unless it is already the
