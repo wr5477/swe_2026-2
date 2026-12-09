@@ -99,5 +99,32 @@ void main() {
       expect(model.tapSynced(plain), isTrue);
       expect(model.positionOf(plain), closeTo(4, 0.2));
     });
+
+    test('the tap-sync note is only for tap to sync the user made (QA #110)', () {
+      model.startElsewhere(song, at: 1); // back from the music app / "이미 듣고 있어요"
+      expect(model.tapSynced(song), isTrue);
+      expect(model.tapSyncedByUser(song), isFalse);
+      model.saveTapTimings(song.id, [5, 10, 15], now: 15); // menu → 탭으로 싱크 만들기
+      expect(model.tapSyncedByUser(song), isTrue);
+      model.seekSong(song, 10); // a tap on a line keeps it
+      expect(model.tapSyncedByUser(song), isTrue);
+      model.stopTapSync();
+      expect(model.tapSyncedByUser(song), isFalse);
+    });
+
+    testWidgets('a banner without a button closes after 3 s, counted from the newest (QA #110)', (tester) async {
+      model.showBanner(AppBanner('first'));
+      await tester.pump(const Duration(seconds: 2));
+      final second = AppBanner('second');
+      model.showBanner(second);
+      await tester.pump(const Duration(seconds: 2));
+      expect(model.banner, same(second));
+      await tester.pump(const Duration(seconds: 1));
+      expect(model.banner, isNull);
+      final withButton = AppBanner('connect', actionTitle: '연결하기');
+      model.showBanner(withButton);
+      await tester.pump(const Duration(seconds: 10));
+      expect(model.banner, same(withButton));
+    });
   });
 }

@@ -462,8 +462,7 @@ class AppModel extends ChangeNotifier {
     try {
       repository.save(collection);
     } catch (_) {
-      banner = AppBanner(tr('저장하지 못했어요: 저장 공간을 확인해 주세요.'));
-      notifyListeners();
+      showBanner(AppBanner(tr('저장하지 못했어요: 저장 공간을 확인해 주세요.')));
     }
   }
 
@@ -509,9 +508,32 @@ class AppModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// How long a banner without a button stays up (QA #110).
+  static const bannerDuration = Duration(seconds: 3);
+  Timer? _bannerTimer;
+
+  /// Shows [b] (or hides the banner). A banner without a button closes by itself after
+  /// [bannerDuration], counted from when it appeared; one with a button stays until dismissed.
   void showBanner(AppBanner? b) {
+    _bannerTimer?.cancel();
+    _bannerTimer = null;
     banner = b;
+    if (b != null && b.actionTitle == null) {
+      _bannerTimer = Timer(bannerDuration, () {
+        _bannerTimer = null;
+        // Only this banner: a newer one has its own timer.
+        if (!identical(banner, b)) return;
+        banner = null;
+        notifyListeners();
+      });
+    }
     notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _bannerTimer?.cancel();
+    super.dispose();
   }
 
   /// Screen links `vinylo://open/<screen>`: `library`, `search` (optional `?q=`), `add`, `quiz`,
@@ -519,6 +541,7 @@ class AppModel extends ChangeNotifier {
   /// links (such as the Spotify login redirect).
   bool openLink(Uri uri) {
     if (uri.scheme != 'vinylo' || uri.host != 'open') return false;
+    _bannerTimer?.cancel();
     banner = null;
     final screen = uri.pathSegments.isEmpty ? 'library' : uri.pathSegments.first;
     switch (screen) {
@@ -545,6 +568,7 @@ class AppModel extends ChangeNotifier {
 
   /// Settings live in the "My page" tab.
   void openSettings() {
+    _bannerTimer?.cancel();
     banner = null;
     selectedTab = AppTab.my;
     notifyListeners();
@@ -673,8 +697,7 @@ class AppModel extends ChangeNotifier {
         songID, (song) => song.status = (error == null && ok == lines) ? SongStatus.done : SongStatus.failed));
     if (error is LLMError) {
       final fixable = error.kind == LLMErrorKind.invalidKey || error.kind == LLMErrorKind.missingAPIKey || error.kind == LLMErrorKind.unavailable;
-      banner = AppBanner(tr(error.userMessage), actionTitle: fixable ? tr('설정') : null);
-      notifyListeners();
+      showBanner(AppBanner(tr(error.userMessage), actionTitle: fixable ? tr('설정') : null));
     }
   }
 
@@ -1259,16 +1282,25 @@ class AppModel extends ChangeNotifier {
   /// [song] runs on the tap-to-sync clock. A music app that reports the song takes over.
   bool tapSynced(Song song) => _tapSync?.songID == song.id && !isNowPlaying(song);
 
+  /// The tap-to-sync clock was turned on by the user (menu → 싱크 맞추기 → 탭으로 싱크 만들기),
+  /// not by coming back from the music app or "이미 듣고 있어요" (QA #110).
+  bool _tapSyncByUser = false;
+
+  /// [song] runs on tap to sync the user turned on; the player shows the tap-sync note only then.
+  bool tapSyncedByUser(Song song) => _tapSyncByUser && tapSynced(song);
+
   /// The user tapped the line being sung: the lyrics run from [position] (seconds).
   void startTapSync(Song song, double position) {
     _seek = null;
     _tapSync = TapSyncClock(song.id, position);
+    _tapSyncByUser = false;
     notifyListeners();
   }
 
   void stopTapSync() {
     if (_tapSync == null) return;
     _tapSync = null;
+    _tapSyncByUser = false;
     notifyListeners();
   }
 
@@ -1277,7 +1309,10 @@ class AppModel extends ChangeNotifier {
   void saveTapTimings(String songID, List<double> starts, {double? now}) {
     _mutate((c) => c.setLineStarts(songID, starts));
     final song = collection.song(songID);
-    if (song != null && now != null && !isNowPlaying(song)) _tapSync = TapSyncClock(songID, now);
+    if (song != null && now != null && !isNowPlaying(song)) {
+      _tapSync = TapSyncClock(songID, now);
+      _tapSyncByUser = true;
+    }
     notifyListeners();
   }
 

@@ -177,7 +177,7 @@ class _PlayerViewState extends State<PlayerView> with TickerProviderStateMixin {
                 _recordingNote(lines)
               else if (mode == _Mode.studyOnly)
                 _studyOnlyNote(song)
-              else if (model.tapSynced(song))
+              else if (model.tapSyncedByUser(song))
                 _tapSyncNote(model),
               if (model.translationSkipped(id)) _skippedNote(model),
               Expanded(child: _lyrics(model, song, lines, current, mode)),
