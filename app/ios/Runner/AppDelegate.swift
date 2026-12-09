@@ -18,5 +18,8 @@ import UIKit
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "VinyloAppleMusic") {
       AppleMusicBridge.attach(messenger: registrar.messenger())
     }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "VinyloOtherAudio") {
+      OtherAudioBridge.attach(messenger: registrar.messenger())
+    }
   }
 }

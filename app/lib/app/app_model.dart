@@ -1255,8 +1255,11 @@ class AppModel extends ChangeNotifier {
 
   void togglePlaySong(Song song) {
     if (!isNowPlaying(song) && !_seekValid(song) && tapSynced(song)) {
-      _tapSync!.setPlaying(!_tapSync!.isPlaying);
+      final play = !_tapSync!.isPlaying;
+      _tapSync!.setPlaying(play);
       notifyListeners();
+      // iOS: the music app itself pauses and resumes too (QA #47).
+      if (OtherAudio.supported) unawaited(play ? _resumeOtherApp() : OtherAudio.pauseOthers());
       return;
     }
     if (!isNowPlaying(song) && !_seekValid(song)) {
@@ -1267,6 +1270,21 @@ class AppModel extends ChangeNotifier {
     _seek = _SeekOverride(song.id, positionOf(song) ?? 0, DateTime.now(), !playing);
     notifyListeners();
     playing ? source?.pause() : source?.play();
+  }
+
+  /// The music app gets the "resume" signal; when nothing plays within 1.5 s it is opened, so one
+  /// tap on its ▶ starts the song again.
+  Future<void> _resumeOtherApp() async {
+    if (await OtherAudio.resumeOthers()) return;
+    final s = musicService;
+    var opened = false;
+    if (s != null) {
+      try {
+        await Links.open(s.homeLink);
+        opened = true;
+      } catch (_) {}
+    }
+    showBanner(AppBanner(opened ? tr('{0}에서 ▶를 눌러 다시 재생해 주세요.', [tr(s!.label)]) : tr('음악 앱에서 ▶를 눌러 다시 재생해 주세요.')));
   }
 
   // ── End of the song (feedback 11/22 #8) ──

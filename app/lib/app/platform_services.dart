@@ -617,6 +617,44 @@ class SpotifyRemoteSource implements NowPlayingSource {
 /// What the music app is playing, and its controls. Android follows any app through media
 /// sessions (needs notification access, granted once in Android settings); iOS follows Apple Music
 /// through MusicKit (`AppleMusicBridge.swift`, needs Apple Music access). Same channel on both.
+/// iOS, a music app Vinylo can't follow (anything but Apple Music): pauses and resumes it the way a
+/// phone call does (`OtherAudioBridge.swift`, QA #47). Pausing is reliable; resuming depends on
+/// the app, so [resumeOthers] reports whether something plays again.
+class OtherAudio {
+  static const _channel = MethodChannel('vinylo/other_audio');
+
+  /// Tests set this to run the Dart path on the desktop.
+  static bool? debugSupported;
+  static bool get supported => debugSupported ?? Platform.isIOS;
+
+  static Future<void> pauseOthers() async {
+    if (!supported) return;
+    try {
+      await _channel.invokeMethod('pauseOthers');
+    } catch (_) {}
+  }
+
+  /// Hands the audio back with the "resume" signal, then watches for up to [wait] whether
+  /// another app makes sound again. False: nothing played (the app ignores the signal).
+  static Future<bool> resumeOthers({
+    Duration wait = const Duration(milliseconds: 1500),
+    Duration every = const Duration(milliseconds: 300),
+  }) async {
+    if (!supported) return true;
+    try {
+      await _channel.invokeMethod('resumeOthers');
+      final end = DateTime.now().add(wait);
+      while (true) {
+        if (await _channel.invokeMethod<bool>('isOtherAudioPlaying') == true) return true;
+        if (DateTime.now().isAfter(end)) return false;
+        await Future<void>.delayed(every);
+      }
+    } catch (_) {
+      return false;
+    }
+  }
+}
+
 class MusicApp {
   static const _channel = MethodChannel('vinylo/media_session');
   static const events = EventChannel('vinylo/media_session/state');

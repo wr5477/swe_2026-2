@@ -58,6 +58,15 @@ enum MusicService {
         _ => null,
       };
 
+  /// Opens the app where it was, to press play there (iOS, when it did not resume by itself).
+  Uri get homeLink => switch (this) {
+        spotify => Uri.parse('spotify://'),
+        youtubeMusic => Uri.parse('youtubemusic://'),
+        appleMusic => Uri.parse('music://'),
+        soundcloud => Uri.parse('soundcloud://'),
+        melon || genie || flo => appLink!,
+      };
+
   /// The service's web search, when the app does not open.
   Uri webSearch(String query) => switch (this) {
         spotify => Uri.parse('https://open.spotify.com/search/results/${Uri.encodeComponent(query)}'),
