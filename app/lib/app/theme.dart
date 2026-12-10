@@ -122,8 +122,8 @@ class AppTheme {
   /// Screenshot tests load a real font under this family; null in the app (platform font).
   static String? fontFamilyOverride;
 
-  /// Kept for the vinyl painter: the record colour on light backgrounds.
-  Color get vinyl => textPrimary;
+  /// The record colour: black in both light and dark mode (QA #107).
+  Color get vinyl => const Color(0xFF1A1C20);
 
   ThemeData get material {
     final scheme = (isDark ? const ColorScheme.dark() : const ColorScheme.light()).copyWith(

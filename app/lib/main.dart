@@ -116,7 +116,7 @@ class _MainTabViewState extends State<MainTabView>
     final t = context.theme;
     final onLibrary = model.selectedTab == AppTab.library;
     // The library's screens carry their own tab bar (see _withTabBar); this one serves the other tabs.
-    Widget tabBar() => _tabBar(model, t, model.nowPlaying != null);
+    Widget tabBar() => _tabBar(model, t, model.nowPlaying != null && model.showsMiniPlayer);
     Widget faded(Widget child) => FadeTransition(
           opacity: CurvedAnimation(parent: _fade, curve: Curves.easeOut),
           child: child,

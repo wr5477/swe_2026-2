@@ -8,10 +8,12 @@ import '../app/theme.dart';
 import '../core/lyrics.dart';
 import '../core/models.dart';
 import '../core/quiz.dart';
+import '../core/song_search.dart';
 import 'components.dart';
 import 'cover_select.dart';
 import 'lyrics_browser.dart';
 import 'quiz.dart';
+import 'search.dart';
 
 // Song settings shared by the library's long-press menu and the player's menu (Notion 11/19):
 // edit song, change cover, retranslate, report the AI translation, sync, quiz this song.
@@ -58,14 +60,34 @@ class _EditSongViewState extends State<EditSongView> {
     super.dispose();
   }
 
-  /// In-app browser on the LRC search; what the user takes there replaces the lyrics field.
-  /// The title and artist the lyrics search was last opened for.
+  /// The title and artist the lyrics page was last opened for.
   String? _searchedFor;
   String get _names => '${_title.text.trim()}|${_artist.text.trim()}';
 
-  Future<void> _searchWeb() async {
+  /// The result picked in "가사 찾기", and the names in the fields when it was picked: the link
+  /// leads to its lyrics page while the names are unchanged, as on the add screen (QA #106).
+  SongHit? _picked;
+  String? _pickedFor;
+
+  /// "가사 검색": first the in-app song search ("가사 찾기") on the current names; picking a result
+  /// empties the lyrics and points the link at its page. Tapping the link again opens that page in
+  /// the in-app browser, and the lyrics taken there fill the field. Nothing is saved before "수정 완료".
+  Future<void> _searchLyrics() async {
+    final hit = _pickedFor == _names ? _picked : null;
+    if (hit == null) {
+      final query = [_title.text.trim(), _artist.text.trim()].where((x) => x.isNotEmpty).join(' ');
+      final picked = await SearchView.pickLyrics(context, query);
+      if (!mounted || picked == null) return;
+      setState(() {
+        _picked = picked;
+        _pickedFor = _names;
+        _searchedFor = null;
+        _lyrics.clear();
+      });
+      return;
+    }
     setState(() => _searchedFor = _names);
-    final lyrics = await openLyricsBrowser(context, title: _title.text, artist: _artist.text);
+    final lyrics = await openLyricsBrowser(context, title: hit.title, artist: hit.artist, page: hit.lyricsPage, plainOnly: !hit.synced);
     if (!mounted || lyrics == null || lyrics.trim().isEmpty) return;
     setState(() => _lyrics.text = lyrics.trim());
   }
@@ -91,7 +113,7 @@ class _EditSongViewState extends State<EditSongView> {
           showSearch: _title.text.trim().isNotEmpty || _artist.text.trim().isNotEmpty,
           searchTitle: _title.text,
           searchArtist: _artist.text,
-          onSearch: _searchWeb,
+          onSearch: _searchLyrics,
           searched: _searchedFor == _names,
           onChanged: () => setState(() {}),
         ),

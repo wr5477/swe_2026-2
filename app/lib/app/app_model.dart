@@ -508,8 +508,8 @@ class AppModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// How long a banner without a button stays up (QA #110).
-  static const bannerDuration = Duration(seconds: 3);
+  /// How long a banner without a button stays up (QA #110, 7 s since #111).
+  static const bannerDuration = Duration(seconds: 7);
   Timer? _bannerTimer;
 
   /// Shows [b] (or hides the banner). A banner without a button closes by itself after
@@ -938,6 +938,10 @@ class AppModel extends ChangeNotifier {
   // ── The music app the user listens with ──
 
   MusicService? get musicService => MusicService.byId(settings.musicService);
+
+  /// The mini player above the tab bar (QA #109): on iOS only for Apple Music (chosen, or no app
+  /// chosen); Android follows any music app, so it always may show.
+  bool get showsMiniPlayer => !Platform.isIOS || musicService == null || musicService == MusicService.appleMusic;
 
   /// The choices for this phone's country (KR: YouTube Music, Spotify, Melon, Apple Music + more).
   (List<MusicService>, List<MusicService>) get musicServiceChoices => MusicService.choices(_deviceCountry, language: settings.uiLanguage);

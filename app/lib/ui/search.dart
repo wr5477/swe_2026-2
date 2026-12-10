@@ -19,10 +19,19 @@ import 'spotify_library.dart';
 /// FG-02 Song search. Results follow iTunes' order (the well-known recording first); songs with a
 /// page on LRCLIB carry the "가사 있음" badge. Picking one opens the add screen with its title and artist; its "가사 검색" leads to the
 /// LRCLIB page or the web search, where the user takes the lyrics. The app fetches no lyrics.
+///
+/// [pick]: opened from the song edit screen (QA #106), titled "가사 찾기". Picking a result pops
+/// this screen with the [SongHit] instead of opening the add screen; the add-only parts (playlist
+/// tab, "직접 입력하기", the "추가됨" check) are left out, as the song being edited is in the collection.
 class SearchView extends StatefulWidget {
   final String initialQuery;
   final TrackKey? hint;
-  const SearchView({super.key, required this.initialQuery, this.hint});
+  final bool pick;
+  const SearchView({super.key, required this.initialQuery, this.hint, this.pick = false});
+
+  /// Opens the search in [pick] mode over everything; the result the user picked, or null.
+  static Future<SongHit?> pickLyrics(BuildContext context, String query) => Navigator.of(context, rootNavigator: true)
+      .push<SongHit>(MaterialPageRoute(builder: (_) => SearchView(initialQuery: query, pick: true)));
   @override
   State<SearchView> createState() => _SearchViewState();
 }
@@ -98,6 +107,11 @@ class _SearchViewState extends State<SearchView> {
   }
 
   void _select(SongHit h) {
+    if (widget.pick) {
+      FocusScope.of(context).unfocus();
+      Navigator.pop(context, h);
+      return;
+    }
     final model = context.readModel;
     final existing = model.collection.existingSong(h.trackKey);
     if (existing != null) {
@@ -130,16 +144,17 @@ class _SearchViewState extends State<SearchView> {
       SourceID.spotify,
     );
     return Scaffold(
-      appBar: AppBar(title: Text(tr('노래 추가')), centerTitle: true),
+      appBar: AppBar(title: Text(widget.pick ? tr('가사 찾기') : tr('노래 추가')), centerTitle: true),
       body: SafeArea(
         top: false,
         child: Column(
           children: [
             // Users without Spotify see no empty playlist tab (FG-02 note).
             // iOS: the Apple Music library (Spotify login is Android only, feedback 11/22 #4).
-            if (Platform.isIOS
+            if (!widget.pick &&
+                (Platform.isIOS
                 ? MusicApp.supported
-                : SpotifyAuth.available && (spotifyLinked || model.spotifyAuth.isConfigured))
+                    : SpotifyAuth.available && (spotifyLinked || model.spotifyAuth.isConfigured)))
               Padding(
                 padding: const EdgeInsets.fromLTRB(0, 0, 0, 4),
                 child: Row(
@@ -186,28 +201,30 @@ class _SearchViewState extends State<SearchView> {
               ),
             ),
             Expanded(child: _content()),
-            Divider(
-              height: 1,
-              thickness: 1,
-              color: t.stroke.withValues(alpha: 0.6),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-              child: Column(
-                children: [
-                  Text(
-                    tr('원하는 노래가 없다면, 직접 추가할 수 있어요.'),
-                    style: TextStyle(fontSize: 13, color: t.textTertiary),
-                  ),
-                  const SizedBox(height: 10),
-                  SecondaryButton(
-                    tr('직접 입력하기'),
-                    icon: Icons.edit_outlined,
-                    onPressed: _manual,
-                  ),
-                ],
+            if (!widget.pick) ...[
+              Divider(
+                height: 1,
+                thickness: 1,
+                color: t.stroke.withValues(alpha: 0.6),
               ),
-            ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+                child: Column(
+                  children: [
+                    Text(
+                      tr('원하는 노래가 없다면, 직접 추가할 수 있어요.'),
+                      style: TextStyle(fontSize: 13, color: t.textTertiary),
+                    ),
+                    const SizedBox(height: 10),
+                    SecondaryButton(
+                      tr('직접 입력하기'),
+                      icon: Icons.edit_outlined,
+                      onPressed: _manual,
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -255,7 +272,7 @@ class _SearchViewState extends State<SearchView> {
     }
     final r = results;
     if (searching || r == null) return const Center(child: CircularProgressIndicator());
-    if (r.isEmpty && demo.isEmpty) {
+    if (r.isEmpty && (widget.pick || demo.isEmpty)) {
       return Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(32),
@@ -274,7 +291,8 @@ class _SearchViewState extends State<SearchView> {
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: const EdgeInsets.symmetric(vertical: 8),
       children: [
-        for (final c in demo) _demoRow(c),
+        if (!widget.pick)
+          for (final c in demo) _demoRow(c),
         for (final h in r.hits) _hitRow(h),
       ],
     );
@@ -285,7 +303,7 @@ class _SearchViewState extends State<SearchView> {
 
   Widget _hitRow(SongHit h) {
     final t = context.theme;
-    final owned = context.model.collection.existingSong(h.trackKey) != null;
+    final owned = !widget.pick && context.model.collection.existingSong(h.trackKey) != null;
     return InkWell(
       onTap: () => _select(h),
       child: Padding(

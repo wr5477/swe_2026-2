@@ -87,7 +87,9 @@ class VinylRecord extends StatelessWidget {
       child: CustomPaint(
         painter: _VinylPainter(
           fill: filled ? t.vinyl : null,
-          groove: filled ? t.background.withValues(alpha: 0.15) : t.stroke,
+          // Light grooves on the black record; the outermost one is its rim, a little stronger on
+          // dark backgrounds so the record does not melt into them (QA #107).
+          groove: filled ? Colors.white.withValues(alpha: t.isDark ? 0.2 : 0.15) : t.stroke,
           label: labelColor ?? t.surfaceRaised,
           hole: t.background,
           grooves: grooves,
