@@ -9,8 +9,9 @@
 import { createHash } from 'node:crypto';
 import { SSMClient, GetParameterCommand } from '@aws-sdk/client-ssm';
 import {
-  appleClientSecret, appleMusicToken, AuthError, checkId, COIN, coinDay, DAILY_COIN_CAP, googleServiceAssertion, InputError,
-  discordMessage, isSessionToken, JwksCache, productStatus, profileInput, quizInput, reportInput, REPORTS_PER_DAY, revokeAppleTokens, sessionToken,
+  appleClientSecret, appleMusicToken, AuthError, checkId, COIN, COIN_CAP, coinDay, couponCode, currentStreak, DAILY_COIN_CAP,
+  googleServiceAssertion, guestWalletInput, InputError, STREAK_REWARDS, studyStep,
+  discordMessage, isSessionToken, JwksCache, productStatus, profileInput, pushToken, quizInput, reportInput, REPORTS_PER_DAY, revokeAppleTokens, sessionToken,
   songInput, subscriptionStatus, TokenCache, tokenHash, tokenProvider, unlimitedActive, verifyIdToken, verifySession,
 } from './core.mjs';
 import * as db from './store.mjs';
@@ -167,13 +168,37 @@ function jsonBody(event) {
   return j;
 }
 
+/** The day coins and streaks count by (midnight Korean time). */
+const today = (now) => coinDay(now, Number(env.COIN_DAY_OFFSET_MINUTES ?? 540));
+
 /** The user's profile as the app sees it (no internal keys). */
 function publicProfile(p, now) {
   if (!p) return null;
   const { pk, sk, lastRefillDay, ...rest } = p;
-  return { ...rest, unlimitedUpload: unlimitedActive(p, now) };
+  return { ...rest, ...wallet(p, now) };
 }
 const strip = ({ pk, sk, ...rest }) => rest;
+
+/** Coins and study streak as the app shows them (QA #108). */
+function wallet(p, now) {
+  return {
+    coinBalance: p.coinBalance ?? 0,
+    coinCap: COIN_CAP,
+    unlimitedUpload: unlimitedActive(p, now),
+    streakDays: currentStreak(p, today(now)),
+    lastStudyDay: p.lastStudyDay ?? null,
+    streakGoal: p.streakGoal ?? null,
+    streakRewards: `${p.streakRewards ?? ''}`.split(',').filter(Boolean).map(Number),
+    streakRewardTable: STREAK_REWARDS,
+  };
+}
+
+/** Gives an account made before coins its starting coins (once); returns the profile as it is now. */
+async function started(uid, p, now) {
+  if (p.coinsStartedAt) return p;
+  await db.startCoins(uid, COIN.start, now);
+  return db.getProfile(uid);
+}
 
 async function signIn(event, now) {
   const who = await caller(event.headers, { idTokenOnly: true, now });
@@ -193,8 +218,19 @@ async function signIn(event, now) {
     age14Confirmed: fields.age14Confirmed,
     termsAgreedAt: fields.termsAgreed ? new Date(now).toISOString() : null,
   }, now);
+  // Starting coins (QA #108): a new account takes the coins and streak the phone kept before
+  // signing in; an existing one that never had coins gets the starting three.
+  let user = profile;
+  if (!profile.coinsStartedAt) {
+    const isNew = profile.createdAt === new Date(now).toISOString();
+    const guest = isNew ? guestWalletInput(body.guest, today(now)) : null;
+    const extra = guest?.lastStudyDay ? { streakDays: guest.streakDays, lastStudyDay: guest.lastStudyDay } : {};
+    if (guest?.streakRewards) extra.streakRewards = guest.streakRewards;
+    await db.startCoins(who.userId, guest ? guest.coins : COIN.start, now, extra);
+    user = await db.getProfile(who.userId);
+  }
   const session = sessionToken({ secret: await secret(env.SESSION_SECRET_PARAM), userId: who.userId, now });
-  return reply(200, { user: publicProfile(profile, now), session });
+  return reply(200, { user: publicProfile(user, now), session });
 }
 
 // ── Reports and feedback ──
@@ -207,12 +243,42 @@ async function reporter(event, now) {
   return `anon#${createHash('sha256').update(from).digest('hex').slice(0, 24)}`;
 }
 
+/** Wrong codes a phone or account may try in a day, so codes cannot be guessed. */
+export const COUPON_TRIES_PER_DAY = 10;
+
+/**
+ * A coupon (QA #108). Signed in: the coins go into the account's wallet. Without an account: the
+ * server only counts the use (once per phone) and the app keeps the coins on the phone.
+ */
+async function redeem(event, now) {
+  const body = jsonBody(event);
+  const code = couponCode(body.code);
+  const who = await reporter(event, now);
+  const signedIn = !who.startsWith('anon#');
+  if (!(await db.countReport(`coupon#${who}`, today(now), COUPON_TRIES_PER_DAY, now))) throw new HttpError(429, 'too many tries today');
+  if (signedIn) {
+    const p = await db.getProfile(who);
+    if (!p) throw new HttpError(404, 'not registered');
+    await started(who, p, now);
+  }
+  const tag = signedIn ? createHash('sha256').update(who).digest('hex').slice(0, 24) : who.slice('anon#'.length);
+  const r = await db.redeemCoupon(code, tag, signedIn ? who : null, now, signedIn ? null : Number(body.have), COIN_CAP);
+  if (r.error) {
+    const status = { not_found: 404, expired: 410, used_up: 410, already_used: 409, full: 422 }[r.error];
+    return reply(status, { error: r.error });
+  }
+  const p = signedIn ? await db.getProfile(who) : null;
+  return reply(200, { coins: r.coins, coinBalance: p?.coinBalance ?? null });
+}
+
 async function report(event, now) {
   const input = reportInput(jsonBody(event));
   const who = await reporter(event, now);
   const day = coinDay(now, Number(env.COIN_DAY_OFFSET_MINUTES ?? 540));
   if (!(await db.countReport(who, day, REPORTS_PER_DAY, now))) throw new HttpError(429, 'too many reports today');
   const stored = await db.putReport(who, input, now);
+  const token = input.kind === 'interest' && input.notify ? pushToken(jsonBody(event)) : null;
+  if (token) await db.putWaitlist(input.item, createHash('sha256').update(who).digest('hex').slice(0, 24), token, now);
   await notify(stored);
   return reply(200, { reported: true, id: stored.id });
 }
@@ -225,9 +291,10 @@ async function notify(r) {
   // Apps Script can take several seconds to wake up; the function itself may run 10 s.
   const post = async (param, body, ms) => {
     if (!param) return;
-    const value = await secret(param);
+    // Trimmed: a file saved with a final newline must not change the secret.
+    const value = (await secret(param))?.trim();
     if (!value) return;
-    const [url, key] = value.split('|');
+    const [url, key] = value.split('|').map((s) => s.trim());
     const res = await fetch(url, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -255,8 +322,9 @@ async function route(event, now) {
   if (!path.startsWith('/v1/')) return reply(404, { error: 'not found' });
 
   if (path === '/v1/me' && method === 'POST') return signIn(event, now);
-  // Reports and feedback come from anyone, signed in or not.
+  // Reports and feedback come from anyone, signed in or not; so do coupons.
   if (path === '/v1/reports' && method === 'POST') return report(event, now);
+  if (path === '/v1/coupons/redeem' && method === 'POST') return redeem(event, now);
 
   const who = await caller(event.headers, { now });
   const uid = who.userId;
@@ -324,10 +392,11 @@ async function route(event, now) {
     const songId = checkId(r[1], 'songId');
     await needProfile();
     if (method === 'PUT') {
+      await started(uid, await needProfile(), now);
       const at = jsonBody(event).conqueredAt;
       const when = at && !Number.isNaN(new Date(at).getTime()) ? new Date(at).toISOString() : new Date(now).toISOString();
-      const { bonus } = await db.conquer(uid, songId, COIN.conquer, when, now);
-      return reply(200, { songId, conqueredAt: when, bonusCoins: bonus, coinBalance: (await db.getProfile(uid)).coinBalance });
+      const { bonus, full } = await db.conquer(uid, songId, COIN.conquer, when, now, COIN_CAP);
+      return reply(200, { songId, conqueredAt: when, bonusCoins: bonus, walletFull: full, coinBalance: (await db.getProfile(uid)).coinBalance });
     }
     if (method === 'DELETE') {
       await db.unconquer(uid, songId);
@@ -337,11 +406,27 @@ async function route(event, now) {
   }
 
   if (path === '/v1/coins' && method === 'GET') {
-    const p = await needProfile();
+    const p = await started(uid, await needProfile(), now);
     const ledger = (await db.allItems(uid, 'coin#')).map(strip).reverse().slice(0, 50);
-    return reply(200, { coinBalance: p.coinBalance ?? 0, lastRefillAt: p.lastRefillAt ?? null, unlimitedUpload: unlimitedActive(p, now), ledger });
+    return reply(200, { ...wallet(p, now), lastRefillAt: p.lastRefillAt ?? null, ledger });
   }
+  // A quiz level passed today (QA #108): counts the study streak, once a day, and gives its rewards.
+  if (path === '/v1/study' && method === 'POST') {
+    let p = await started(uid, await needProfile(), now);
+    const day = today(now);
+    let step = null;
+    for (let tries = 0; tries < 3; tries++) {
+      step = studyStep(p, day, COIN_CAP);
+      if (!step || (await db.recordStudy(uid, p, step, now))) break;
+      p = await db.getProfile(uid);
+      step = null;
+    }
+    const after = await db.getProfile(uid);
+    return reply(200, { ...wallet(after, now), counted: step != null, reached: step?.reached ?? [], rewardCoins: step?.coins ?? 0 });
+  }
+  // The free daily coin is off since QA #108 (coins come from conquering and streaks).
   if (path === '/v1/coins/daily' && method === 'POST') {
+    if (env.DAILY_COIN_ENABLED !== '1') throw new HttpError(404, 'the daily coin is off');
     await needProfile();
     const day = coinDay(now, Number(env.COIN_DAY_OFFSET_MINUTES ?? 540));
     const given = await db.claimDaily(uid, COIN.daily, day, now, DAILY_COIN_CAP);
@@ -354,7 +439,7 @@ async function route(event, now) {
     const body = jsonBody(event);
     if (body.reason !== 'upload') throw new InputError('reason must be upload');
     const songId = body.songId == null ? null : checkId(body.songId, 'songId');
-    const p = await needProfile();
+    const p = await started(uid, await needProfile(), now);
     if (unlimitedActive(p, now)) return reply(200, { spent: 0, coinBalance: p.coinBalance, unlimitedUpload: true });
     const ok = await db.spendCoins(uid, COIN.upload, 'upload', songId, now);
     const after = await db.getProfile(uid);

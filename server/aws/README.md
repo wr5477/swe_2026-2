@@ -9,7 +9,9 @@ privacy policy draft (Notion, week of 11/19):
 | songs | songId, title, artist, appleMusicId or isrc, artworkUrl (Apple Music / Spotify image URL only), addedAt |
 | quiz progress | songId, level 1 to 5, best score, completedAt |
 | conquered | songId, conqueredAt, bonusCoinGiven |
-| coin ledger | change, reason (daily / conquer / upload / purchase), songId, createdAt; balance and last refill on the user |
+| coin ledger | change, reason (start / conquer / streak / coupon / upload / purchase), songId, createdAt; balance on the user |
+| study streak | streakDays, lastStudyDay, streakRewards given, streakGoal on the user |
+| coupons | code, coins, maxUses, uses, expiresAt, note, reuse; each use: a hash of the account or phone, usedAt |
 | purchases | productId, purchaseToken, orderId, platform, status, purchasedAt, acknowledged |
 | entitlements | unlimitedUpload, unlimitedExpiresAt (subscriptions) on the user |
 | AI translation reports | title, artist, line number, reason, comment, engine, model, prompt version, language |
@@ -28,30 +30,40 @@ the other calls take the session token (or a fresh Google/Apple token).
 |---|---|
 | `POST /v1/me` | Sign in. Body (all optional): `name` (Apple gives it once), `nickname`, `country` (2 letters), `musicApp` (youtube_music, spotify, melon, apple_music, genie, flo, soundcloud), `age14Confirmed`, `termsAgreed: true`. Returns `{user, session: {token, expiresAt}}` |
 | `GET /v1/me` | The user |
-| `PATCH /v1/me` | Change `nickname`, `country`, `musicApp` (null clears it), `age14Confirmed`, `termsAgreed` |
+| `PATCH /v1/me` | Change `nickname`, `country`, `musicApp` (null clears it), `age14Confirmed`, `termsAgreed`, `streakGoal` (7, 14 or 30) |
 | `DELETE /v1/me` | Deletes everything of the user (App Store 5.1.1(v)). Apple: body `{authorizationCode}` so Apple tokens are revoked |
 | `GET /v1/sync` | Everything of the user at once (restore on a new phone) |
 | `PUT /v1/songs/{songId}` | Song metadata: `title`, `artist`, `appleMusicId`, `isrc`, `artworkUrl`, `addedAt` |
 | `DELETE /v1/songs/{songId}` | Removes the song |
 | `PUT /v1/quiz/{songId}/{level}` | `{score, completedAt}`; the best score is kept |
-| `PUT /v1/conquered/{songId}` | Conquered; the first time also gives the bonus coin |
+| `PUT /v1/conquered/{songId}` | Conquered; the first time also gives a coin back if the wallet has room (`walletFull` when not) |
 | `DELETE /v1/conquered/{songId}` | Un-conquer (conquering again gives no second bonus) |
-| `GET /v1/coins` | Balance, last refill, unlimited flag, last 50 ledger entries |
-| `POST /v1/coins/daily` | Daily coin, once per day (midnight Korean time); 409 when already given |
+| `GET /v1/coins` | Balance, cap, unlimited flag, study streak, last 50 ledger entries |
+| `POST /v1/study` | A quiz level passed: counts today for the study streak (once a day) and gives its rewards |
+| `POST /v1/coins/daily` | Off (404) unless `DAILY_COIN_ENABLED=1`: daily coin, once per day; 409 when already given |
 | `POST /v1/coins/spend` | `{reason: "upload", songId}`: −1 coin, free while unlimited; 402 when the balance is 0 |
 | `POST /v1/purchases` | `{platform: "android", productId, purchaseToken}`: checked with Google Play, acknowledged, granted once; 202 while pending, 409 if the token belongs to another account |
-| `POST /v1/reports` | AI translation report: `{reason: wrong/awkward/offensive/reading/other, title, artist, lineIndex, comment, engine, model, promptVersion, targetLanguage, appVersion}` |
+| `POST /v1/coupons/redeem` | `{code}`, signed in or not (`x-vinylo-device`): 404 unknown, 410 expired or used up, 409 used by you, 422 wallet already full (not used up), 429 after 10 tries a day; signed out, `have` = the LP on the phone |
+| `POST /v1/reports` | `kind: interest` records a fake door tap `{item: coins_3/premium/ad, source, notify, comment}`. AI translation report: `{reason: wrong/awkward/offensive/reading/other, title, artist, lineIndex, comment, engine, model, promptVersion, targetLanguage, appVersion}` |
 | `GET /apple-music/token` | Apple Music developer token for the Android app |
 | `GET /health` | Liveness check |
 
 Errors are `{"error": "..."}` with 400 (bad input), 401 (token), 402 (no coins), 404, 409, 503
 (not configured).
 
-The coin amounts are in `COIN` in `src/core.mjs` (daily +1, conquer +1, upload −1). The daily
-coin only fills the balance up to `DAILY_COIN_CAP` (3); past that `POST /v1/coins/daily` answers
-409 with `full: true`. Coins from conquering or purchases are not capped. Ad rewards
-(`ad`) are not accepted until ad-network verification exists. Apple in-app purchases answer
-501 until App Store Server API checks are added.
+Coins (QA #108), in `COIN` and `COIN_CAP` in `src/core.mjs`: every account starts with 3 (a new
+account takes what the phone kept before signing in); adding a song costs 1; conquering a song
+gives 1 back the first time; study streaks give 1 at 7 days, 2 at 14 and 3 at 30, once each
+(`STREAK_REWARDS`). Free coins and coupons only fill the wallet up to 3 (`COIN_CAP`); purchases go past it. Coupons
+are made with `node coupon.mjs add CODE COINS [USES] [NOTE] [UNTIL]` or `reuse CODE COINS` (see
+the file). Ad rewards (`ad`) are not accepted until ad-network verification exists. Apple in-app
+purchases answer 501 until App Store Server API checks are added.
+
+Fake door taps (`kind: interest` reports) are counted with `node interest.mjs` (per feature: taps,
+people, notice requests, feedback; `--since YYYY-MM-DD`; `csv > taps.csv` for every record). The
+Google Sheet gets them in its "피드백 (가짜 문)" tab with a "요약" tab (`sheet-apps-script.gs`); the app
+also logs `coin_sheet_open`, `fake_door_tap`, `fake_door_feedback` and `fake_door_notify` to
+Google Analytics. Launch notices go out with `node notify.mjs send ITEM TITLE BODY`.
 
 ## Cost
 

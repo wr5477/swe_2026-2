@@ -186,6 +186,59 @@ function balanceUpdate(userId, change, { condition, names = {}, values = {}, set
 }
 
 /**
+ * The starting coins, once per account (QA #108): accounts made before coins started get them on
+ * their next call too. [extra] carries a new account's streak from the phone. False when given
+ * already.
+ */
+export async function startCoins(userId, amount, now, extra = {}) {
+  const t = toAttr(new Date(now).toISOString());
+  const names = {}, values = { ':t': t }, set = ['coinsStartedAt = :t'];
+  for (const [k, v] of Object.entries(extra)) {
+    names[`#${k}`] = k;
+    values[`:${k}`] = toAttr(v);
+    set.push(`#${k} = :${k}`);
+  }
+  try {
+    await send(new TransactWriteItemsCommand({
+      TransactItems: [
+        balanceUpdate(userId, amount, { condition: 'attribute_not_exists(coinsStartedAt)', names, values, set }),
+        ledgerPut(userId, amount, 'start', null, now),
+      ],
+    }));
+    return true;
+  } catch (e) {
+    if (e instanceof ConditionFailed) return false;
+    throw e;
+  }
+}
+
+/**
+ * A study day (QA #108): writes the streak [step] (core.studyStep, worked out from [seen]) and its
+ * reward coins, unless the profile changed since it was read. False then, to read again.
+ */
+export async function recordStudy(userId, seen, step, now) {
+  const prev = seen.lastStudyDay == null ? 'attribute_not_exists(lastStudyDay)' : 'lastStudyDay = :prev';
+  const values = {
+    ':days': toAttr(step.streakDays), ':day': toAttr(step.lastStudyDay), ':given': toAttr(step.streakRewards),
+    ':bal': toAttr(seen.coinBalance ?? 0),
+    ...(seen.lastStudyDay == null ? {} : { ':prev': toAttr(seen.lastStudyDay) }),
+  };
+  const items = [balanceUpdate(userId, step.coins, {
+    condition: `${prev} AND coinBalance = :bal`,
+    values,
+    set: ['streakDays = :days', 'lastStudyDay = :day', 'streakRewards = :given'],
+  })];
+  if (step.coins > 0) items.push(ledgerPut(userId, step.coins, 'streak', null, now));
+  try {
+    await send(new TransactWriteItemsCommand({ TransactItems: items }));
+    return true;
+  } catch (e) {
+    if (e instanceof ConditionFailed) return false;
+    throw e;
+  }
+}
+
+/**
  * Gives the daily coin once per [day] while the balance is below [cap]; false when it was already
  * given that day or the balance is full.
  */
@@ -225,28 +278,39 @@ export async function spendCoins(userId, change, reason, songId, now) {
 }
 
 /**
- * Marks a song conquered. The bonus coin is given the first time only: un-conquering keeps the
- * record (conqueredAt = null) so conquering again does not pay twice. Returns {bonus}.
+ * Marks a song conquered. The bonus coin is given the first time only, and only into a wallet with
+ * room below [cap] (QA #108); a full wallet gets nothing, then or later. Un-conquering keeps the
+ * record (conqueredAt = null) so conquering again does not pay. Returns {bonus, full}.
  */
-export async function conquer(userId, songId, bonus, at, now) {
+export async function conquer(userId, songId, bonus, at, now, cap = Infinity) {
   const k = key(userId, `conq#${songId}`);
+  const record = (given) => ({
+    Put: {
+      TableName: table(), Item: toItem({ pk: userId, sk: `conq#${songId}`, songId, conqueredAt: at, bonusCoinGiven: given }),
+      ConditionExpression: 'attribute_not_exists(pk)',
+    },
+  });
+  const room = Number.isFinite(cap) ? { condition: 'coinBalance <= :room', values: { ':room': toAttr(cap - bonus) } } : {};
   try {
     await send(new TransactWriteItemsCommand({
-      TransactItems: [
-        { Put: { TableName: table(), Item: toItem({ pk: userId, sk: `conq#${songId}`, songId, conqueredAt: at, bonusCoinGiven: true }), ConditionExpression: 'attribute_not_exists(pk)' } },
-        balanceUpdate(userId, bonus),
-        ledgerPut(userId, bonus, 'conquer', songId, now),
-      ],
+      TransactItems: [record(true), balanceUpdate(userId, bonus, room), ledgerPut(userId, bonus, 'conquer', songId, now)],
     }));
-    return { bonus };
+    return { bonus, full: false };
   } catch (e) {
     if (!(e instanceof ConditionFailed)) throw e;
-    await send(new UpdateItemCommand({
-      TableName: table(), Key: k, UpdateExpression: 'SET conqueredAt = :at', ConditionExpression: 'attribute_exists(pk)',
-      ExpressionAttributeValues: { ':at': toAttr(at) },
-    }));
-    return { bonus: 0 };
   }
+  // The first time, with a full wallet: recorded without a coin.
+  try {
+    await send(new TransactWriteItemsCommand({ TransactItems: [record(false)] }));
+    return { bonus: 0, full: true };
+  } catch (e) {
+    if (!(e instanceof ConditionFailed)) throw e;
+  }
+  await send(new UpdateItemCommand({
+    TableName: table(), Key: k, UpdateExpression: 'SET conqueredAt = :at', ConditionExpression: 'attribute_exists(pk)',
+    ExpressionAttributeValues: { ':at': toAttr(at) },
+  }));
+  return { bonus: 0, full: false };
 }
 
 export async function unconquer(userId, songId) {
@@ -257,6 +321,67 @@ export async function unconquer(userId, songId) {
     }));
   } catch (e) {
     if (!(e instanceof ConditionFailed)) throw e;
+  }
+}
+
+// ── Coupons (QA #108) ──
+//   pk = coupon#<CODE>   sk = def          coins, maxUses, uses, expiresAt?, note
+//                        sk = by#<who>     one use (who: a hash of the account or the phone)
+
+export async function putCoupon(code, { coins, maxUses, expiresAt = null, note = null, reuse = false }, now) {
+  const item = { pk: `coupon#${code}`, sk: 'def', code, coins, maxUses, uses: 0, expiresAt, note, reuse, createdAt: new Date(now).toISOString() };
+  await send(new PutItemCommand({ TableName: table(), Item: toItem(item), ConditionExpression: 'attribute_not_exists(pk)' }));
+  return item;
+}
+
+export async function getCoupon(code) {
+  return fromItem((await send(new GetItemCommand({ TableName: table(), Key: key(`coupon#${code}`, 'def') }))).Item);
+}
+
+/** A coupon and who used it (newest first). */
+export async function couponUses(code) {
+  return (await allItems(`coupon#${code}`, 'by#')).map(({ sk, usedAt, signedIn }) => ({ who: sk.slice(3), usedAt, signedIn }));
+}
+
+/**
+ * Uses [code] once for [who]. A signed-in [userId] gets the coins in their wallet (past its cap);
+ * a phone without an account keeps them on the phone. Returns {coins} or {error: 'not_found' |
+ * 'expired' | 'used_up' | 'already_used'}.
+ */
+export async function redeemCoupon(code, who, userId, now, have = null, cap = 3) {
+  const c = await getCoupon(code);
+  if (!c) return { error: 'not_found' };
+  if (c.expiresAt && Date.parse(c.expiresAt) <= now) return { error: 'expired' };
+  // A coupon fills the wallet: it adds up to its coins, never past [cap] (the phone says what it
+  // holds when signed out). With the wallet full it is refused and not used up.
+  const balance = userId ? ((await getProfile(userId))?.coinBalance ?? 0) : Math.max(0, Number.isInteger(have) ? have : 0);
+  const add = Math.max(0, Math.min(c.coins, cap - balance));
+  if (add === 0) return { error: 'full' };
+  const items = [
+    {
+      Update: {
+        TableName: table(), Key: key(`coupon#${code}`, 'def'), UpdateExpression: 'SET uses = uses + :one',
+        ConditionExpression: 'uses < maxUses', ExpressionAttributeValues: { ':one': toAttr(1) },
+      },
+    },
+    {
+      // Once per person, except a reusable one (for testing the app); its last use is kept.
+      Put: {
+        TableName: table(), ...(c.reuse ? {} : { ConditionExpression: 'attribute_not_exists(pk)' }),
+        Item: toItem({ pk: `coupon#${code}`, sk: `by#${who}`, usedAt: new Date(now).toISOString(), signedIn: userId != null }),
+      },
+    },
+  ];
+  if (userId) {
+    items.push(balanceUpdate(userId, add, { condition: 'coinBalance = :b', values: { ':b': toAttr(balance) } }), ledgerPut(userId, add, 'coupon', null, now));
+  }
+  try {
+    await send(new TransactWriteItemsCommand({ TransactItems: items }));
+    return { coins: add };
+  } catch (e) {
+    if (!(e instanceof ConditionFailed)) throw e;
+    const used = c.reuse ? null : (await send(new GetItemCommand({ TableName: table(), Key: key(`coupon#${code}`, `by#${who}`) }))).Item;
+    return { error: used ? 'already_used' : 'used_up' };
   }
 }
 
@@ -320,6 +445,15 @@ export async function putReport(userId, report, now) {
   if (!userId.startsWith('anon#')) items.push({ Put: { TableName: table(), Item: toItem({ pk: userId, sk: `report#${s}`, expiresAt }) } });
   await send(new TransactWriteItemsCommand({ TransactItems: items }));
   return { ...item, id: s };
+}
+
+/**
+ * The waitlist for something not on sale yet (QA #108): one push token per person ([tag], a hash),
+ * the latest kept, gone after [REPORT_DAYS]. notify.mjs sends to it when the thing opens.
+ */
+export async function putWaitlist(item, tag, token, now) {
+  const expiresAt = Math.floor(now / 1000) + REPORT_DAYS * 24 * 3600;
+  await send(new PutItemCommand({ TableName: table(), Item: toItem({ pk: `waitlist#${item}`, sk: tag, token, createdAt: new Date(now).toISOString(), expiresAt }) }));
 }
 
 /** Counts one report of [who] today; false when they are at [limit]. The counter goes in two days. */

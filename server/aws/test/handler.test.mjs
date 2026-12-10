@@ -68,7 +68,8 @@ test('Apple sign-in gives a session and keeps the name sent the first time', asy
   assert.equal(r.json.user.country, 'KR');
   assert.equal(r.json.user.age14Confirmed, true);
   assert.equal(r.json.user.termsAgreedAt, new Date(T0).toISOString());
-  assert.equal(r.json.user.coinBalance, 0);
+  // Everyone starts with 3 coins, the wallet's cap (QA #108).
+  assert.deepEqual([r.json.user.coinBalance, r.json.user.coinCap, r.json.user.streakDays], [3, 3, 0]);
   appleSession = r.json.session.token;
   r = await call('POST', '/v1/me', { tok: apple({ email: undefined }), now: T0 + 1000 });
   assert.equal(r.json.user.userId, 'apple:a1');
@@ -115,52 +116,79 @@ test('quiz keeps the best score per level', async () => {
   assert.equal((await call('PUT', '/v1/quiz/s-1/6', { tok: appleSession, body: { score: 70 } })).status, 400);
 });
 
-test('conquering pays a bonus coin once, even after un-conquering', async () => {
+const spend = (tok, songId, now) => call('POST', '/v1/coins/spend', { tok, body: { reason: 'upload', songId }, now });
+
+test('conquering gives a coin back once per song, only into a wallet with room (QA #108)', async () => {
+  // Full wallet (3/3): recorded, no coin, and none later either.
   let r = await call('PUT', '/v1/conquered/s-1', { tok: appleSession });
-  assert.deepEqual([r.json.bonusCoins, r.json.coinBalance], [1, 1]);
-  await call('DELETE', '/v1/conquered/s-1', { tok: appleSession });
-  assert.equal((await call('GET', '/v1/sync', { tok: appleSession })).json.conquered.length, 0);
+  assert.deepEqual([r.json.bonusCoins, r.json.walletFull, r.json.coinBalance], [0, true, 3]);
+  assert.equal((await spend(appleSession, 's-2')).json.coinBalance, 2);
   r = await call('PUT', '/v1/conquered/s-1', { tok: appleSession });
-  assert.deepEqual([r.json.bonusCoins, r.json.coinBalance], [0, 1]);
+  assert.deepEqual([r.json.bonusCoins, r.json.coinBalance], [0, 2]);
+  r = await call('PUT', '/v1/conquered/s-2', { tok: appleSession });
+  assert.deepEqual([r.json.bonusCoins, r.json.walletFull, r.json.coinBalance], [1, false, 3]);
+  // Un-conquering and conquering again does not pay twice.
+  await spend(appleSession, 's-3');
+  await call('DELETE', '/v1/conquered/s-2', { tok: appleSession });
+  assert.equal((await call('GET', '/v1/sync', { tok: appleSession })).json.conquered.length, 1);
+  r = await call('PUT', '/v1/conquered/s-2', { tok: appleSession });
+  assert.deepEqual([r.json.bonusCoins, r.json.coinBalance], [0, 2]);
 });
 
-test('daily coin once per Seoul day; uploads spend a coin', async () => {
-  assert.equal((await call('POST', '/v1/coins/daily', { tok: appleSession })).json.coinBalance, 2);
-  assert.equal((await call('POST', '/v1/coins/daily', { tok: appleSession, now: T0 + 3600_000 })).status, 409);
-  // 15:00 UTC is midnight in Seoul: a new day.
-  assert.equal((await call('POST', '/v1/coins/daily', { tok: appleSession, now: Date.parse('2026-11-20T15:00:00Z') })).json.coinBalance, 3);
-  for (let i = 0; i < 3; i++) assert.equal((await call('POST', '/v1/coins/spend', { tok: appleSession, body: { reason: 'upload', songId: 's-1' } })).status, 200);
-  const r = await call('POST', '/v1/coins/spend', { tok: appleSession, body: { reason: 'upload' } });
+test('uploads spend a coin until none is left; the free daily coin is off', async () => {
+  assert.equal((await call('POST', '/v1/coins/daily', { tok: appleSession })).status, 404);
+  for (let i = 0; i < 2; i++) assert.equal((await spend(appleSession, 's-4')).status, 200);
+  const r = await spend(appleSession);
   assert.deepEqual([r.status, r.json.coinBalance], [402, 0]);
   const ledger = (await call('GET', '/v1/coins', { tok: appleSession })).json.ledger;
-  // Newest first; entries made in the same millisecond have no fixed order.
-  assert.equal(ledger[0].reason, 'daily');
-  assert.deepEqual(ledger.map((l) => l.reason).sort(), ['conquer', 'daily', 'daily', 'upload', 'upload', 'upload']);
+  assert.deepEqual(ledger.map((l) => l.reason).sort(), ['conquer', 'start', 'upload', 'upload', 'upload', 'upload']);
   assert.equal(ledger.reduce((n, l) => n + l.change, 0), 0);
 });
 
-test('the daily coin fills the balance up to 3 and no further', async () => {
-  // The balance is 0 after the test above; one Seoul day after another from 11/22.
-  const day = (n) => Date.parse('2026-11-21T15:00:00Z') + n * 86_400_000;
-  for (let n = 0; n < 3; n++) assert.equal((await call('POST', '/v1/coins/daily', { tok: appleSession, now: day(n) })).json.coinBalance, n + 1);
-  const r = await call('POST', '/v1/coins/daily', { tok: appleSession, now: day(3) });
-  assert.deepEqual([r.status, r.json.given, r.json.full, r.json.coinBalance], [409, false, true, 3]);
-  // Already taken today is not "full".
-  const again = await call('POST', '/v1/coins/daily', { tok: appleSession, now: day(2) + 3600_000 });
-  assert.equal(again.json.full, false);
-  // After spending one, the next day refills again.
-  await call('POST', '/v1/coins/spend', { tok: appleSession, body: { reason: 'upload', songId: 's-1' } });
-  assert.equal((await call('POST', '/v1/coins/daily', { tok: appleSession, now: day(4) })).json.coinBalance, 3);
+test('study streak: once a Seoul day, broken by a missed day, rewards once each into the wallet (QA #108)', async () => {
+  // One Seoul day after another from 11/22 (15:00 UTC is midnight in Seoul).
+  const day = (n) => Date.parse('2026-11-21T15:00:00Z') + n * 86_400_000 + 3600_000;
+  const study = (n) => call('POST', '/v1/study', { tok: appleSession, now: day(n) });
+  let r = await study(0);
+  assert.deepEqual([r.json.counted, r.json.streakDays], [true, 1]);
+  r = await call('POST', '/v1/study', { tok: appleSession, now: day(0) + 3600_000 });
+  assert.deepEqual([r.json.counted, r.json.streakDays], [false, 1]);
+  for (let n = 1; n < 6; n++) await study(n);
+  // Day 7: +1 (the wallet is empty after the test above).
+  r = await study(6);
+  assert.deepEqual([r.json.streakDays, r.json.reached, r.json.rewardCoins, r.json.coinBalance], [7, [7], 1, 1]);
+  for (let n = 7; n < 13; n++) await study(n);
+  // Day 14: +2 fills the wallet to 3.
+  r = await study(13);
+  assert.deepEqual([r.json.streakDays, r.json.rewardCoins, r.json.coinBalance, r.json.streakRewards], [14, 2, 3, [7, 14]]);
+  // A missed day: the streak shows 0, and the next study starts again at 1; 7 does not pay again.
+  assert.equal((await call('GET', '/v1/coins', { tok: appleSession, now: day(15) })).json.streakDays, 0);
+  for (let n = 15; n < 22; n++) r = await study(n);
+  assert.deepEqual([r.json.streakDays, r.json.rewardCoins], [7, 0]);
+  // The goal: 7, 14 or 30 days.
+  assert.equal((await call('PATCH', '/v1/me', { tok: appleSession, body: { streakGoal: 14 } })).json.user.streakGoal, 14);
+  assert.equal((await call('PATCH', '/v1/me', { tok: appleSession, body: { streakGoal: 10 } })).status, 400);
+});
+
+test('a new account takes the coins and streak the phone kept; an existing one ignores them', async () => {
+  const guest = { coins: 1, streakDays: 3, lastStudyDay: '2026-11-19', streakRewards: [] };
+  let r = await call('POST', '/v1/me', { tok: google({ sub: 'g-new' }), body: { guest } });
+  assert.deepEqual([r.json.user.coinBalance, r.json.user.streakDays], [1, 3]);
+  r = await call('POST', '/v1/me', { tok: google({ sub: 'g-new' }), body: { guest: { ...guest, coins: 3 } }, now: T0 + 1000 });
+  assert.equal(r.json.user.coinBalance, 1);
+  // More than the cap, or a streak that already broke, is not carried.
+  r = await call('POST', '/v1/me', { tok: google({ sub: 'g-new2' }), body: { guest: { coins: 99, streakDays: 5, lastStudyDay: '2026-11-01' } } });
+  assert.deepEqual([r.json.user.coinBalance, r.json.user.streakDays], [3, 0]);
 });
 
 test('Google Play purchases: verified, acknowledged, granted once, one account per token', async () => {
   play.set('tok-coins', { purchaseState: 0, acknowledgementState: 0, orderId: 'GPA.1', purchaseTimeMillis: `${T0}` });
   calls.length = 0;
   let r = await call('POST', '/v1/purchases', { tok: googleSession, body: { platform: 'android', productId: 'coins_10', purchaseToken: 'tok-coins' } });
-  assert.deepEqual([r.status, r.json.result, r.json.coinBalance], [200, 'new', 10]);
+  assert.deepEqual([r.status, r.json.result, r.json.coinBalance], [200, 'new', 13]);
   assert.ok(calls.some(([m, u]) => m === 'POST' && u.endsWith('/products/coins_10/tokens/tok-coins:acknowledge')));
   r = await call('POST', '/v1/purchases', { tok: googleSession, body: { platform: 'android', productId: 'coins_10', purchaseToken: 'tok-coins' } });
-  assert.deepEqual([r.json.result, r.json.coinBalance], ['updated', 10]);
+  assert.deepEqual([r.json.result, r.json.coinBalance], ['updated', 13]);
   r = await call('POST', '/v1/purchases', { tok: appleSession, body: { platform: 'android', productId: 'coins_10', purchaseToken: 'tok-coins' } });
   assert.equal(r.status, 409);
   assert.equal((await call('POST', '/v1/purchases', { tok: googleSession, body: { platform: 'android', productId: 'coins_10', purchaseToken: 'nope' } })).status, 400);
@@ -175,13 +203,49 @@ test('Google Play purchases: verified, acknowledged, granted once, one account p
   r = await call('POST', '/v1/purchases', { tok: googleSession, body: { platform: 'android', productId: 'unlimited_monthly', purchaseToken: 'tok-sub' } });
   assert.deepEqual([r.json.unlimitedUpload, r.json.unlimitedExpiresAt], [true, '2026-12-01T03:00:00.000Z']);
   r = await call('POST', '/v1/coins/spend', { tok: googleSession, body: { reason: 'upload' } });
-  assert.deepEqual([r.json.spent, r.json.coinBalance], [0, 10]);
+  assert.deepEqual([r.json.spent, r.json.coinBalance], [0, 13]);
   // After the subscription ends, uploads cost coins again.
   r = await call('POST', '/v1/coins/spend', { tok: googleSession, body: { reason: 'upload' }, now: Date.parse('2026-12-02T00:00:00Z') });
-  assert.deepEqual([r.json.spent, r.json.coinBalance], [1, 9]);
+  assert.deepEqual([r.json.spent, r.json.coinBalance], [1, 12]);
   const purchases = (await call('GET', '/v1/sync', { tok: googleSession })).json.purchases;
   assert.equal(purchases.length, 2);
   assert.ok(purchases.every((p) => !('purchaseToken' in p)));
+});
+
+test('coupons: only codes made with the script; once per person; up to its uses; never past 3 LP (QA #108)', async () => {
+  const store = await import('../src/store.mjs');
+  await store.putCoupon('JIMIN-0212', { coins: 3, maxUses: 1 }, T0);
+  await store.putCoupon('SWE7', { coins: 2, maxUses: 2 }, T0);
+  await store.putCoupon('OLD', { coins: 2, maxUses: 9, expiresAt: '2026-11-01T00:00:00Z' }, T0);
+  await store.putCoupon('MINE', { coins: 3, maxUses: 100000, reuse: true }, T0);
+  const redeem = (code, { tok, device, have } = {}) => handler({
+    requestContext: { http: { method: 'POST' } }, rawPath: '/v1/coupons/redeem',
+    headers: { ...(tok ? { authorization: `Bearer ${tok}` } : {}), ...(device ? { 'x-vinylo-device': device } : {}) },
+    body: JSON.stringify({ code, have }),
+  }, {}, T0).then((r) => ({ status: r.statusCode, json: JSON.parse(r.body) }));
+
+  // Signed out, the phone says what it holds; a coupon tops it up to 3 at most.
+  let r = await redeem('jimin-0212', { device: 'phone-a', have: 1 });
+  assert.deepEqual([r.status, r.json.coins, r.json.coinBalance], [200, 2, null]);
+  assert.equal((await redeem('JIMIN-0212', { device: 'phone-b', have: 0 })).status, 410);
+  assert.equal((await redeem('NOPE-123', { device: 'phone-a' })).status, 404);
+  assert.equal((await redeem('OLD', { device: 'phone-a' })).status, 410);
+  assert.equal((await redeem('x', { device: 'phone-a' })).status, 400);
+  // Full: refused and not used up.
+  assert.equal((await redeem('SWE7', { device: 'phone-c', have: 3 })).status, 422);
+  r = await redeem('SWE7', { device: 'phone-c', have: 2 });
+  assert.deepEqual([r.status, r.json.coins], [200, 1]);
+  assert.equal((await redeem('SWE7', { device: 'phone-c', have: 0 })).status, 409);
+  // Signed in, the account's balance counts, never more than 3.
+  const before = (await call('GET', '/v1/coins', { tok: appleSession })).json.coinBalance;
+  r = await redeem('SWE7', { tok: appleSession, have: 0 });
+  if (before >= 3) assert.equal(r.status, 422);
+  else assert.deepEqual([r.status, r.json.coins, r.json.coinBalance], [200, Math.min(2, 3 - before), Math.min(3, before + 2)]);
+  // A reusable one works again and again for the same phone.
+  for (let i = 0; i < 2; i++) assert.equal((await redeem('MINE', { device: 'phone-a', have: 0 })).json.coins, 3);
+  // Ten tries a day.
+  for (let i = 0; i < 10; i++) await redeem('NOPE-123', { device: 'phone-d' });
+  assert.equal((await redeem('MINE', { device: 'phone-d', have: 0 })).status, 429);
 });
 
 test('AI translation reports keep song, line number and engine, never lyric text', async () => {
@@ -250,7 +314,8 @@ test('deleting an account removes every item, its reports and purchase tokens; A
 
   r = await call('DELETE', '/v1/me', { tok: googleSession });
   assert.equal(r.json.appleTokensRevoked, false);
-  assert.equal(table.size, 0);
+  // Left: other accounts, coupons (uses keep only a hash of who) and anonymous counters.
+  assert.equal([...table.values()].filter((i) => ['google:g1', 'apple:a1', 'rate#google:g1', 'rate#apple:a1'].includes(i.pk.S)).length, 0);
 });
 
 test('health and unknown paths', async () => {
@@ -265,4 +330,24 @@ test('as Lambda calls it (a callback third): sign-in uses the clock, not the cal
     headers: { authorization: `Bearer ${google({ sub: 'cb1', iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + 600 })}` },
   }, {}, () => {});
   assert.equal(r.statusCode, 200, r.body);
+});
+
+test('fake door taps are stored as interest reports', async () => {
+  const r = await call('POST', '/v1/reports', { body: { kind: 'interest', item: 'premium', source: 'coin_chip', tapId: 'tap-1', comment: 'cheaper please', notify: true } });
+  assert.equal(r.status, 200);
+  assert.equal((await call('POST', '/v1/reports', { body: { kind: 'interest', item: 'yacht' } })).status, 400);
+  const stored = [...table.values()].filter((i) => i.pk.S === 'reports' && i.kind?.S === 'interest');
+  assert.deepEqual([stored.length, stored[0].item.S, stored[0].notify.BOOL], [1, 'premium', true]);
+  assert.deepEqual([stored[0].comment.S, stored[0].tapId.S], ['cheaper please', 'tap-1']);
+  // "알려주세요" with a push token: the token goes to the waitlist only, one per person.
+  const token = 'fcm-tok:APA91b_x.y';
+  for (const t of ['old:tok', token]) {
+    assert.equal((await call('POST', '/v1/reports', { body: { kind: 'interest', item: 'premium', source: 'out_of_lp', notify: true, pushToken: t } })).status, 200);
+  }
+  const wait = [...table.values()].filter((i) => i.pk.S === 'waitlist#premium');
+  assert.deepEqual(wait.map((i) => i.token.S), [token]);
+  const all = [...table.values()].filter((i) => i.pk.S === 'reports' && i.kind?.S === 'interest');
+  assert.equal(all.some((i) => JSON.stringify(i).includes('fcm-tok')), false, 'no token in reports');
+  assert.equal(all.at(-1).push.BOOL, true);
+  assert.equal((await call('POST', '/v1/reports', { body: { kind: 'interest', item: 'ad', notify: true, pushToken: 'bad token!' } })).status, 400);
 });

@@ -51,8 +51,9 @@ function cond(expr, item, names = {}, values = {}) {
   let m;
   if ((m = /^attribute_exists\(([#\w]+)\)$/.exec(e))) return item?.[name(m[1])] !== undefined;
   if ((m = /^attribute_not_exists\(([#\w]+)\)$/.exec(e))) return item?.[name(m[1])] === undefined;
-  if ((m = /^([#\w]+) (>=|<=|<>|<|>|=) (:\w+)$/.exec(e))) {
-    const a = val(item?.[name(m[1])]), b = val(values[m[3]]);
+  if ((m = /^([#\w]+) (>=|<=|<>|<|>|=) (:?[#\w]+)$/.exec(e))) {
+    // The right side is a value (:v) or another attribute.
+    const a = val(item?.[name(m[1])]), b = m[3].startsWith(':') ? val(values[m[3]]) : val(item?.[name(m[3])]);
     if (a === undefined) return m[2] === '<>';
     return { '>=': a >= b, '<=': a <= b, '<>': a !== b, '<': a < b, '>': a > b, '=': a === b }[m[2]];
   }

@@ -290,6 +290,10 @@ export function profileInput(body) {
     out.age14Confirmed = body.age14Confirmed;
   }
   if (body.termsAgreed === true) out.termsAgreed = true;
+  if ('streakGoal' in body) {
+    if (!STREAK_GOALS.includes(body.streakGoal)) throw new InputError(`streakGoal must be one of ${STREAK_GOALS.join(', ')}`);
+    out.streakGoal = body.streakGoal;
+  }
   return out;
 }
 
@@ -298,6 +302,19 @@ export const REPORT_REASONS = ['wrong', 'awkward', 'offensive', 'reading', 'othe
 /** Lyrics import reports: another song's lyrics, time tags off, lines missing. */
 export const LYRICS_REASONS = ['wrong_song', 'sync', 'missing', 'other'];
 export const FEEDBACK_KINDS = ['bug', 'idea', 'other'];
+/** What is not on sale yet but may be tapped (fake door test): a coin pack, Vinylo Premium, an ad. */
+export const INTEREST_ITEMS = ['coins_3', 'premium', 'ad'];
+
+/**
+ * The phone's push token (Firebase Cloud Messaging) sent with "알려주세요" on a fake door, or null.
+ * It goes to the waitlist only: never into the report, Discord or the sheet.
+ */
+export function pushToken(body) {
+  const t = body?.pushToken;
+  if (t == null || t === '') return null;
+  if (typeof t !== 'string' || t.length > 4096 || !/^[\w:.-]+$/.test(t)) throw new InputError('bad pushToken');
+  return t;
+}
 
 /** At most this many lines (original and translation) travel with a translation report. */
 export const REPORT_LINES = 3;
@@ -322,6 +339,14 @@ export function reportInput(body) {
     appVersion: str(body.appVersion, 30, 'appVersion'),
     platform: str(body.platform, 10, 'platform'),
   };
+  if (kind === 'interest') {
+    // A tap on something not on sale yet (fake door test, QA #108): which one, and where.
+    if (!INTEREST_ITEMS.includes(body.item)) throw new InputError(`item must be one of ${INTEREST_ITEMS.join(', ')}`);
+    const notify = body.notify === true;
+    // push: whether a push token came along (it is kept apart, in the waitlist; see pushToken()).
+    // tapId: one per opened dialog, so its feedback and "알려주세요" count as one tap.
+    return { ...common, item: body.item, source: str(body.source, 40, 'source'), tapId: str(body.tapId, 40, 'tapId'), notify, push: notify && pushToken(body) != null };
+  }
   if (kind === 'feedback') {
     if (!FEEDBACK_KINDS.includes(body.category)) throw new InputError(`category must be one of ${FEEDBACK_KINDS.join(', ')}`);
     const email = str(body.email, 200, 'email');
@@ -340,7 +365,7 @@ export function reportInput(body) {
     if (duration != null && !(duration >= 0 && duration < 7200)) throw new InputError('bad duration');
     return { ...common, ...song, reason: body.reason, lrclibId, duration, source: str(body.source, 40, 'source') };
   }
-  if (kind !== 'translation') throw new InputError('kind must be translation, lyrics or feedback');
+  if (kind !== 'translation') throw new InputError('kind must be translation, lyrics, feedback or interest');
   if (!REPORT_REASONS.includes(body.reason)) throw new InputError(`reason must be one of ${REPORT_REASONS.join(', ')}`);
   const index = (v) => {
     const n = Number(v);
@@ -377,10 +402,12 @@ export const REPORTS_PER_DAY = 30;
 /** The Discord message for [r] (stored report with its id), under Discord's limits. */
 export function discordMessage(r) {
   const cut = (s, n) => (s == null ? '' : `${s}`.length > n ? `${`${s}`.slice(0, n - 1)}…` : `${s}`);
-  const title = r.kind === 'feedback' ? `💬 피드백 · ${r.category}` : r.kind === 'lyrics' ? `🎵 가사 불러오기 · ${r.reason}` : `🌐 AI 번역 · ${r.reason}`;
+  const title = r.kind === 'feedback' ? `💬 피드백 · ${r.category}` : r.kind === 'lyrics' ? `🎵 가사 불러오기 · ${r.reason}`
+    : r.kind === 'interest' ? `🚪 가짜 문 · ${r.item}` : `🌐 AI 번역 · ${r.reason}`;
   const fields = [];
   const add = (name, value) => value != null && value !== '' && fields.push({ name, value: cut(value, 1000), inline: false });
-  if (r.kind !== 'feedback') add('노래', `${r.title} — ${r.artist}`);
+  if (r.kind === 'interest') add('어디서', [r.source, r.notify ? (r.push ? '열리면 알림 원함 (푸시)' : '열리면 알림 원함 (푸시 꺼짐)') : null].filter(Boolean).join(' · '));
+  if (r.kind !== 'feedback' && r.kind !== 'interest') add('노래', `${r.title} — ${r.artist}`);
   if (r.kind === 'translation') {
     add('엔진', [r.engine, r.model, r.targetLanguage].filter(Boolean).join(' · '));
     const lines = r.lines ? JSON.parse(r.lines) : [];
@@ -402,14 +429,81 @@ export function discordMessage(r) {
 
 // ─────────────────────────── Coins ───────────────────────────
 
-/** Coin changes per reason (Notion 11/19). 'ad' needs ad-network verification before it is used. */
-export const COIN = { daily: 1, conquer: 1, upload: -1 };
+/**
+ * Coin changes per reason (QA #108). Everyone starts with [COIN.start]; adding a song costs one;
+ * conquering a song gives one back, the first time only. 'daily' is off (DAILY_COIN_ENABLED) and
+ * 'ad' needs ad-network verification before it is used.
+ */
+export const COIN = { start: 3, daily: 1, conquer: 1, upload: -1 };
 
 /**
- * The daily coin only tops the balance up to this many (milestone: up to 3 coins are kept).
- * Coins from conquering or purchases are not capped.
+ * The most coins a wallet holds from free sources (start, conquering, study streaks, the daily
+ * coin): with a full wallet they give nothing. Coupons and purchases go past it.
  */
-export const DAILY_COIN_CAP = 3;
+export const COIN_CAP = 3;
+/** The daily coin's cap (the same wallet cap). */
+export const DAILY_COIN_CAP = COIN_CAP;
+
+/** Study streak (QA #108): coins the first time the streak reaches each length, in days. */
+export const STREAK_REWARDS = { 7: 1, 14: 2, 30: 3 };
+/** The goals the user may set: 7 days, 2 weeks or a month. */
+export const STREAK_GOALS = [7, 14, 30];
+
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+/** The day before [day] (YYYY-MM-DD). */
+export function dayBefore(day) {
+  return new Date(Date.parse(`${day}T00:00:00Z`) - 86400_000).toISOString().slice(0, 10);
+}
+
+/** Streak rewards already given, stored as "7,14". */
+export const rewardsGiven = (s) => `${s ?? ''}`.split(',').map(Number).filter((n) => n in STREAK_REWARDS);
+
+/** The streak as of [today]: the stored one while it is alive (studied today or yesterday), else 0. */
+export function currentStreak(p, today) {
+  const last = p?.lastStudyDay;
+  return last && (last === today || last === dayBefore(today)) ? (p.streakDays ?? 0) : 0;
+}
+
+/**
+ * A study day (a quiz level passed) on [day]: the new streak, the rewards it reaches for the first
+ * time and the coins they put in the wallet, which only fills up to [cap]. Null when [day] was
+ * already counted.
+ */
+export function studyStep(p, day, cap = COIN_CAP) {
+  if (p?.lastStudyDay === day) return null;
+  const streakDays = p?.lastStudyDay === dayBefore(day) ? (p.streakDays ?? 0) + 1 : 1;
+  const given = rewardsGiven(p?.streakRewards);
+  const reached = Object.keys(STREAK_REWARDS).map(Number).filter((n) => n <= streakDays && !given.includes(n));
+  const earned = reached.reduce((sum, n) => sum + STREAK_REWARDS[n], 0);
+  const coins = Math.min(earned, Math.max(0, cap - (p?.coinBalance ?? 0)));
+  return { streakDays, lastStudyDay: day, reached, coins, streakRewards: [...given, ...reached].sort((a, b) => a - b).join(',') };
+}
+
+/**
+ * The coins and streak a phone kept before its first sign-in, carried into a new account: coins
+ * within the wallet cap, a streak only while it is alive on [today].
+ */
+export function guestWalletInput(g, today) {
+  if (g == null) return null;
+  if (typeof g !== 'object' || Array.isArray(g)) throw new InputError('guest must be an object');
+  const coins = Number(g.coins);
+  if (!Number.isInteger(coins) || coins < 0) throw new InputError('guest.coins must be a whole number');
+  const out = { coins: Math.min(coins, COIN_CAP), streakDays: 0, lastStudyDay: null, streakRewards: '' };
+  const days = Number(g.streakDays);
+  if (typeof g.lastStudyDay === 'string' && DAY_RE.test(g.lastStudyDay) && Number.isInteger(days) && days > 0 && days < 3650
+      && (g.lastStudyDay === today || g.lastStudyDay === dayBefore(today))) {
+    Object.assign(out, { streakDays: days, lastStudyDay: g.lastStudyDay });
+  }
+  if (Array.isArray(g.streakRewards)) out.streakRewards = rewardsGiven(g.streakRewards.join(',')).join(',');
+  return out;
+}
+
+/** A coupon code: letters, digits and -, 3 to 32 long; typed in any case. */
+export function couponCode(v) {
+  const c = typeof v === 'string' ? v.trim().toUpperCase() : '';
+  if (!/^[A-Z0-9][A-Z0-9-]{2,31}$/.test(c)) throw new InputError('bad coupon code');
+  return c;
+}
 
 /**
  * The day a daily coin belongs to, as YYYY-MM-DD in the given time zone offset (default UTC+9),
