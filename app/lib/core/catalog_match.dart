@@ -29,8 +29,9 @@ class CatalogSong {
 /// Which catalog song plays a song of the collection (#86, #105). The search's first answer is
 /// often another recording (a live one) or another song altogether when the catalog lacks it.
 class CatalogMatch {
-  /// How far apart the lengths may be when only the title agrees (the artist written in another
-  /// script: 아이유 / IU).
+  /// How far apart the lengths may be when only the title (the artist written in another script:
+  /// 아이유 / IU) or only the artist (the title in another language: Through the Night / 밤편지)
+  /// agrees.
   static const sameLength = 3.0;
 
   static final _live = RegExp(r'\blive\b', caseSensitive: false);
@@ -38,13 +39,21 @@ class CatalogMatch {
   /// A live recording: "Live" in the title or the album ("Live at the Royal Albert Hall").
   static bool isLive(String title, String? album) => _live.hasMatch(title) || _live.hasMatch(album ?? '');
 
-  /// The same song: the same title and primary artist, or the same title and length within
-  /// [sameLength] s.
+  /// The same song: the same title and primary artist, or the same title or the same primary
+  /// artist and length within [sameLength] s (#105).
   static bool sameSong(TrackKey want, CatalogSong c) {
     if (TrackMatcher.sameNames(want, c.trackKey)) return true;
-    if (TrackNormalizer.normalize(want.title) != TrackNormalizer.normalize(c.title)) return false;
     final a = want.duration, b = c.duration;
-    return a != null && b != null && (a - b).abs() <= sameLength;
+    if (a == null || b == null || (a - b).abs() > sameLength) return false;
+    return TrackNormalizer.normalize(want.title) == TrackNormalizer.normalize(c.title) || _sameArtist(want.artist, c.artist);
+  }
+
+  /// The same primary artist, as [TrackMatcher.sameNames] compares them.
+  static bool _sameArtist(String x, String y) {
+    final a = TrackNormalizer.normalize(TrackNormalizer.primaryArtist(x));
+    final b = TrackNormalizer.normalize(TrackNormalizer.primaryArtist(y));
+    if (a.isEmpty || b.isEmpty) return false;
+    return a == b || a.contains(b) || b.contains(a);
   }
 
   /// The catalog song for [want], or null when none is that song. A live recording only when

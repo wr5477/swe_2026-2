@@ -132,6 +132,10 @@ void main() {
     const iu = CatalogSong(id: 'iu', title: '밤편지', artist: 'IU', duration: 253);
     expect(CatalogMatch.pick(const TrackKey(title: '밤편지', artist: '아이유', duration: 254), [iu])?.id, 'iu');
     expect(CatalogMatch.pick(const TrackKey(title: '밤편지', artist: '아이유', duration: 200), [iu]), isNull);
+    // The title in another language, the same artist and length (#105).
+    expect(CatalogMatch.pick(const TrackKey(title: 'Through the Night', artist: 'IU', duration: 255), [iu])?.id, 'iu');
+    expect(CatalogMatch.pick(const TrackKey(title: 'Through the Night', artist: 'IU', duration: 240), [iu]), isNull);
+    expect(CatalogMatch.pick(const TrackKey(title: 'Through the Night', artist: 'Adele', duration: 253), [iu]), isNull);
   });
 
   test('seeking is refused politely when the music app cannot seek', () async {
