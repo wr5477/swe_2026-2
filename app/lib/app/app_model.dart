@@ -1514,7 +1514,7 @@ class AppModel extends ChangeNotifier {
       _pendingStart = _PendingStart(song.id, at, DateTime.now());
       // The app the user chose, and only that one; otherwise the last one used.
       final chosen = musicService?.androidPackage;
-      final err = await app.playFromSearch(searchQuery(song), package: chosen ?? _lastMusicPackage, only: chosen != null, opened: () {
+      final err = await app.playFromSearch(searchQuery(song), want: song.trackKey, package: chosen ?? _lastMusicPackage, only: chosen != null, opened: () {
         _pendingStart = null;
         Clipboard.setData(ClipboardData(text: searchQuery(song)));
         showBanner(AppBanner(tr('곡 이름을 복사했어요. {0}에서 붙여넣어 검색해 주세요.', [tr(musicService!.label)])));

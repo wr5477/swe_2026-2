@@ -9,6 +9,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core/catalog_match.dart';
 import '../core/llm.dart';
 import '../core/models.dart';
 import '../core/playback.dart';
@@ -667,6 +668,12 @@ class MusicApp {
   static bool get supported =>
       debugSupported ?? (Platform.isAndroid || Platform.isIOS);
 
+  /// iOS: the app picks the Apple Music catalog song itself (`catalogSearch`, then
+  /// `playCatalogSong`) instead of playing the search's first answer (#86, #105). Android hands
+  /// the search to the music app, which picks. Tests set [debugPicksCatalogSong].
+  static bool? debugPicksCatalogSong;
+  static bool get picksCatalogSong => debugPicksCatalogSong ?? Platform.isIOS;
+
   static Future<bool> hasAccess() async {
     if (!supported) return false;
     try {
@@ -770,7 +777,10 @@ class MusicAppSource implements NowPlayingSource {
   /// Returns a message when no app can.
   /// Asks a music app to play [query]. With [only], just [package] (the app the user chose); when
   /// it cannot play from a search it is opened and [opened] is called, for the user to search there.
-  Future<String?> playFromSearch(String query, {String? package, bool only = false, void Function()? opened}) async {
+  /// On iOS ([MusicApp.picksCatalogSong]) with [want], the catalog song that is [want] plays (not
+  /// a live recording of it, not another song); none → "Apple Music에서 찾을 수 없어요." (#86, #105).
+  Future<String?> playFromSearch(String query, {TrackKey? want, String? package, bool only = false, void Function()? opened}) async {
+    if (want != null && MusicApp.picksCatalogSong) return _playCatalogSong(query, want);
     try {
       final how = await MusicApp.call('playFromSearch', {
         'query': query,
@@ -781,6 +791,20 @@ class MusicAppSource implements NowPlayingSource {
       return null;
     } on PlatformException catch (e) {
       if (e.code == 'not_installed') return tr('고른 음악 앱이 이 폰에 없어요. 마이페이지에서 음악 앱을 바꿔 주세요.');
+      return tr('이 곡을 틀어 줄 음악 앱을 찾지 못했어요. 음악 앱에서 직접 재생해 주세요.');
+    }
+  }
+
+  Future<String?> _playCatalogSong(String query, TrackKey want) async {
+    try {
+      final found = await MusicApp.call('catalogSearch', {'query': query});
+      final songs = [for (final m in found is List ? found : const []) ?CatalogSong.fromMap(m)];
+      final song = CatalogMatch.pick(want, songs);
+      if (song == null) return tr('Apple Music에서 찾을 수 없어요.');
+      await MusicApp.call('playCatalogSong', {'id': song.id});
+      return null;
+    } on PlatformException catch (e) {
+      if (e.code == 'not_found') return tr('Apple Music에서 찾을 수 없어요.');
       return tr('이 곡을 틀어 줄 음악 앱을 찾지 못했어요. 음악 앱에서 직접 재생해 주세요.');
     }
   }

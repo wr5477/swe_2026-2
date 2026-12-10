@@ -150,6 +150,30 @@ void main() {
     expect(calls.where((c) => c.startsWith('itunes')), isNotEmpty, reason: 'Apple Music failed');
   });
 
+  test('#85 the iOS quote is sent plain; a last word not typed to the end is asked without', () async {
+    final terms = <String>[];
+    final s = SongSearch(
+      appleMusicToken: () async => 'tok',
+      client: MockClient((r) async {
+        http.Response json(Object o) => http.Response.bytes(utf8.encode(jsonEncode(o)), 200);
+        if (r.url.host == 'lrclib.net') return json([]);
+        final term = r.url.queryParameters['term']!;
+        terms.add(term);
+        final data = term == "buyer's"
+            ? [
+                {'attributes': {'name': 'Buyer’s Remorse', 'artistName': 'Some Artist', 'durationInMillis': 200000}},
+                {'attributes': {'name': "Buyer's Market", 'artistName': 'Other', 'durationInMillis': 180000}},
+              ]
+            : [];
+        return json({'results': {'songs': {'data': data}}});
+      }),
+    );
+    final r = await s.search('buyer’s rem');
+    expect(terms, ["buyer's rem", "buyer's"]);
+    expect([for (final h in r.hits) h.title], ['Buyer’s Remorse'], reason: 'only what the whole query matches');
+    expect(SongSearch.withoutLastWord('buyer'), isNull);
+  });
+
   test('the song named by the words typed comes before covers; "- Topic" uploads are the same artist', () async {
     final r = await search([
       lr(1, 'Pyramids', 'Frank Ocean - Topic', 593),

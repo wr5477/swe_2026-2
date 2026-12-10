@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lyrics_translator/app/app_model.dart';
 import 'package:lyrics_translator/app/platform_services.dart';
+import 'package:lyrics_translator/core/catalog_match.dart';
 import 'package:lyrics_translator/core/collection.dart';
 import 'package:lyrics_translator/core/lyrics.dart';
 import 'package:lyrics_translator/core/models.dart';
@@ -87,6 +88,50 @@ void main() {
     expect(calls.where((c) => c.method == 'seek').single.arguments, {'positionMs': 30000});
     // The music app's album art becomes the cover of a song that has none.
     expect(calls.any((c) => c.method == 'artwork'), isTrue);
+  });
+
+  group('iOS picks the Apple Music catalog song (#86, #105)', () {
+    late List<Object?> catalog;
+    setUp(() {
+      MusicApp.debugPicksCatalogSong = true;
+      messenger.setMockMethodCallHandler(methods, (call) async {
+        calls.add(call);
+        return switch (call.method) { 'hasAccess' => true, 'catalogSearch' => catalog, _ => null };
+      });
+    });
+    tearDown(() => MusicApp.debugPicksCatalogSong = null);
+
+    test('the studio recording plays, not the live one the search lists first', () async {
+      catalog = [
+        {'id': 'live', 'title': 'Morning (Live)', 'artist': 'Team', 'album': 'Live at Home', 'durationMs': 121000},
+        {'id': 'studio', 'title': 'Morning', 'artist': 'Team', 'album': 'Days', 'durationMs': 125000},
+      ];
+      await model.playSong(song);
+      expect(calls.where((c) => c.method == 'playFromSearch'), isEmpty);
+      expect(calls.where((c) => c.method == 'catalogSearch').single.arguments['query'], 'Team Morning');
+      expect(calls.where((c) => c.method == 'playCatalogSong').single.arguments, {'id': 'studio'});
+      expect(model.banner, isNull);
+    });
+
+    test('no catalog song is this one: nothing plays and the user is told', () async {
+      catalog = [
+        {'id': 'x', 'title': 'Angel Pt. 1', 'artist': 'Kodak Black', 'durationMs': 120000},
+      ];
+      await model.playSong(song);
+      expect(calls.where((c) => c.method == 'playCatalogSong'), isEmpty);
+      expect(model.banner?.message, 'Apple Music에서 찾을 수 없어요.');
+      expect(model.isPlayingSong(song), isFalse);
+    });
+  });
+
+  test('a live song picks the live recording; another script is the same song by its length', () {
+    const live = CatalogSong(id: 'l', title: 'Someone Like You (Live)', artist: 'Adele', album: 'Live at the Royal Albert Hall', duration: 290);
+    const studio = CatalogSong(id: 's', title: 'Someone Like You', artist: 'Adele', album: '21', duration: 285);
+    expect(CatalogMatch.pick(const TrackKey(title: 'Someone Like You', artist: 'Adele', duration: 290), [live, studio])?.id, 's');
+    expect(CatalogMatch.pick(const TrackKey(title: 'Someone Like You (Live)', artist: 'Adele'), [studio, live])?.id, 'l');
+    const iu = CatalogSong(id: 'iu', title: '밤편지', artist: 'IU', duration: 253);
+    expect(CatalogMatch.pick(const TrackKey(title: '밤편지', artist: '아이유', duration: 254), [iu])?.id, 'iu');
+    expect(CatalogMatch.pick(const TrackKey(title: '밤편지', artist: '아이유', duration: 200), [iu]), isNull);
   });
 
   test('seeking is refused politely when the music app cannot seek', () async {

@@ -97,15 +97,43 @@ class SongSearch {
   final _cache = <String, SongResults>{};
 
   /// [duration] is the length of the wanted track when it is known (recommendation, now playing).
+  /// Asks our server for the Apple Music token ahead of the first search (the search screen opens),
+  /// so that search does not wait for it. Nothing is stored.
+  void warmUp() {
+    appleMusicToken?.call().catchError((_) => null);
+  }
+
+  /// iOS keyboards type ’ for ' ("buyer’s"); the services are sent the plain one (#85).
+  static String plainQuotes(String s) => s.replaceAll(RegExp('[‘’`´]'), "'");
+
+  /// [q] without its last word, the one still being typed ("buyer's rem" → "buyer's"); null for
+  /// one word.
+  static String? withoutLastWord(String q) {
+    final parts = q.trim().split(RegExp(r'\s+'));
+    return parts.length < 2 ? null : parts.sublist(0, parts.length - 1).join(' ');
+  }
+
+  /// Apple Music's answer for [q]. When none of its songs match, the last word may be one not typed
+  /// to the end ("buyer's rem"), which the catalog does not complete: the query without it is
+  /// asked once more, and [merge] keeps only what the whole query matches (#85).
+  Future<List<SongHit>> _catalog(String q) async {
+    final hits = await appleMusic(q);
+    if (topSongs(q, hits).isNotEmpty) return hits;
+    final shorter = withoutLastWord(q);
+    if (shorter == null) return hits;
+    final more = await _try(() => appleMusic(shorter));
+    return more == null || topSongs(q, more).isEmpty ? hits : more;
+  }
+
   Future<SongResults> search(String query, {double? duration}) async {
-    final q = query.trim();
+    final q = plainQuotes(query.trim());
     if (q.isEmpty) return const SongResults([]);
     final cacheKey = '${q.toLowerCase()}|${duration?.round()}';
     final known = _cache[cacheKey];
     if (known != null) return known;
     final found = await Future.wait([
       _try(() => lrclib(q)),
-      _try(() async => await _try(() => appleMusic(q)) ?? await itunes(q)),
+      _try(() async => await _try(() => _catalog(q)) ?? await itunes(q)),
     ]);
     final lr = found[0], it = found[1];
     final more = <SongHit>[];

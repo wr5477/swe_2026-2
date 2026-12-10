@@ -12,6 +12,7 @@ import UIKit
 /// - `openAccessSettings`: shows the system permission prompt the first time, then Settings.
 /// - `start` / `stop`: begin / end reporting the playing track on the event channel.
 /// - `play`, `pause`, `next`, `previous`, `seek` {positionMs}, `artwork`, `playFromSearch` {query}.
+/// - `catalogSearch` {query}: the first catalog songs; `playCatalogSong` {id}: plays one of them.
 /// - `libraryArtwork` {kind: playlist|album|song, id, name, artist}: a library cover as image data.
 /// - `libraryLists`: playlists and albums in the user's Apple Music library.
 /// - `listTracks` {kind: playlist|album, id}: the tracks of one of them.
@@ -117,6 +118,14 @@ final class AppleMusicBridge: NSObject, FlutterStreamHandler {
       guard requireAccess(result) else { return }
       let query = ((call.arguments as? [String: Any])?["query"] as? String ?? "").trimmingCharacters(in: .whitespaces)
       Task { @MainActor in await self.playFromSearch(query, result) }
+    case "catalogSearch":
+      guard requireAccess(result) else { return }
+      let query = ((call.arguments as? [String: Any])?["query"] as? String ?? "").trimmingCharacters(in: .whitespaces)
+      Task { @MainActor in await self.catalogSearch(query, result) }
+    case "playCatalogSong":
+      guard requireAccess(result) else { return }
+      let id = (call.arguments as? [String: Any])?["id"] as? String ?? ""
+      Task { @MainActor in await self.playCatalogSong(id, result) }
     default:
       result(FlutterMethodNotImplemented)
     }
@@ -150,6 +159,48 @@ final class AppleMusicBridge: NSObject, FlutterStreamHandler {
       let response = try await request.response()
       guard let song = response.songs.first else {
         result(FlutterError(code: "not_found", message: "No Apple Music match", details: nil))
+        return
+      }
+      player.queue = [song]
+      try await player.play()
+      result(nil)
+    } catch {
+      result(FlutterError(code: "player_error", message: "\(error)", details: nil))
+    }
+  }
+
+  /// The first catalog songs for [query] (in the user's storefront), for the app to pick the one
+  /// that is the song (#86, #105): id, title, artist, album, durationMs.
+  @MainActor
+  private func catalogSearch(_ query: String, _ result: FlutterResult) async {
+    guard !query.isEmpty else {
+      result([[String: Any]]())
+      return
+    }
+    do {
+      var request = MusicCatalogSearchRequest(term: query, types: [Song.self])
+      request.limit = 10
+      let songs = try await request.response().songs
+      result(songs.map { s in
+        Self.entry([("id", s.id.rawValue), ("title", s.title), ("artist", s.artistName), ("album", s.albumTitle),
+                    ("durationMs", s.duration.map { Self.millis($0) })])
+      })
+    } catch {
+      result(FlutterError(code: "player_error", message: "\(error)", details: nil))
+    }
+  }
+
+  /// Plays the catalog song with this id in the system Music player.
+  @MainActor
+  private func playCatalogSong(_ id: String, _ result: FlutterResult) async {
+    guard !id.isEmpty else {
+      result(FlutterError(code: "not_found", message: "No song id", details: nil))
+      return
+    }
+    do {
+      let request = MusicCatalogResourceRequest<Song>(matching: \.id, equalTo: MusicItemID(id))
+      guard let song = try await request.response().items.first else {
+        result(FlutterError(code: "not_found", message: "No Apple Music song \(id)", details: nil))
         return
       }
       player.queue = [song]

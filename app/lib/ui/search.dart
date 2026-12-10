@@ -64,6 +64,8 @@ class _SearchViewState extends State<SearchView> {
   void initState() {
     super.initState();
     _query.addListener(_onQueryChanged);
+    // The Apple Music token is fetched while the user types, not with the first search (#85).
+    context.readModel.songSearch.warmUp();
     if (widget.initialQuery.isNotEmpty) _schedule();
   }
 
@@ -98,9 +100,12 @@ class _SearchViewState extends State<SearchView> {
     final gen = ++_generation;
     final model = context.readModel;
     if (!searching) setState(() => searching = true);
-    final local = await model.lyricsProvider.search(q);
-    // Both services are awaited, so nothing moves under the finger when the slower one answers.
-    final found = await model.songSearch.search(q, duration: _hintForQuery?.duration);
+    // Started together (#85); both are awaited, so nothing moves under the finger when the slower
+    // one answers.
+    final localSearch = model.lyricsProvider.search(q);
+    final onlineSearch = model.songSearch.search(q, duration: _hintForQuery?.duration);
+    final local = await localSearch;
+    final found = await onlineSearch;
     if (!mounted || gen != _generation) return;
     setState(() {
       demo = local;
