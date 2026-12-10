@@ -49,6 +49,11 @@ dependencies:
     path: packages/vinylo_llama
   # Direct for the iOS back/forward swipe in the lyrics browser (already pulled in by webview_flutter).
   webview_flutter_wkwebview: ^3.27.2
+  firebase_core: ^5.2.0
+  firebase_messaging: ^17.1.0
+  firebase_analytics: ^13.1.0
+  flutter_svg: ^2.5.1
+  package_info_plus: ^10.2.2
 
 dev_dependencies:
   flutter_test:
@@ -77,6 +82,7 @@ flutter:
     - assets/curated_shelves.json
     - assets/brand/
     - assets/onboarding/
+    - assets/icons/
 
   # 디자인 토큰 font-family/base = SUIT. 노래 추가·가사 안내 화면에서 쓴다.
   fonts:

@@ -22,6 +22,7 @@ import '../core/models.dart';
 import '../core/music_service.dart';
 import '../core/playback.dart';
 import 'calendar.dart';
+import 'coin_sheet.dart';
 import 'components.dart';
 import 'engine_settings.dart';
 import 'onboarding.dart';
@@ -89,6 +90,21 @@ class _SettingsViewState extends State<SettingsView> {
                   const CollectionCalendar(),
                 ],
               ),
+            ),
+            // LP coins and the study streak (QA #108); the coupon is entered here.
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: SectionLabel(tr('LP · 연속 학습')),
+                ),
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(color: t.surface, borderRadius: BorderRadius.circular(12)),
+                  child: const WalletPanel(),
+                ),
+              ]),
             ),
             if (model.collection.songs.isNotEmpty)
               _section(null, [

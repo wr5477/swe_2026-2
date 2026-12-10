@@ -40,6 +40,16 @@ void main() {
     expect(find.text('SPIN IT. READ IT. KEEP IT.'), findsOneWidget);
     await tester.tap(find.text('시작하기'));
     await tester.pumpAndSettle();
+    // The study goal (QA #108): one must be picked to go on, and it is kept.
+    expect(find.text('며칠 연속으로\n공부해 볼까요?'), findsOneWidget);
+    await tester.tap(find.text('다음'));
+    await tester.pumpAndSettle();
+    expect(find.text('며칠 연속으로\n공부해 볼까요?'), findsOneWidget, reason: 'no goal yet: 다음 does nothing');
+    await tester.tap(find.text('2주'));
+    await tester.pump();
+    expect(m.wallet.streakGoal, 14);
+    await tester.tap(find.text('다음'));
+    await tester.pumpAndSettle();
     expect(find.text('가사 속 표현을\nAI가 알려줘요'), findsOneWidget);
     await tester.tap(find.text('API 키 연결하기'));
     await settleRoute(tester);

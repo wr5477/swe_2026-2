@@ -6,6 +6,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -18,11 +19,13 @@ import '../core/playback.dart';
 import '../core/quiz.dart';
 import '../core/recommend.dart';
 import '../core/song_search.dart';
+import '../core/wallet.dart';
 import 'account.dart';
 import 'apple_music_token.dart';
 import 'google_auth.dart';
 import 'i18n.dart';
 import 'platform_services.dart';
+import 'push.dart';
 import 'spotify_library.dart';
 import 'web_artwork.dart';
 import 'theme.dart';
@@ -375,6 +378,7 @@ class AppModel extends ChangeNotifier {
   }
 
   static Future<AppModel> create() async {
+    await _loadAppVersion();
     final support = await getApplicationSupportDirectory();
     final base = Directory('${support.path}/LyricsTranslator');
     ModelManager.baseDir = base;
@@ -415,7 +419,8 @@ class AppModel extends ChangeNotifier {
       ..listenForLinks()
       ..refreshSourceConnection()
       ..fillCovers()
-      ..resumeServerSync();
+      ..resumeServerSync()
+      ..refreshWallet();
   }
 
   /// Moves settings saved by an older version to the current defaults, once.
@@ -739,7 +744,17 @@ class AppModel extends ChangeNotifier {
   void setConquered(String songID, bool conquered) {
     final at = conquered ? DateTime.now() : null;
     _mutate((s) => s.updateSong(songID, (song) => song.conqueredAt = at));
-    _toServer((api, token) => api.setConquered(token, songID, at));
+    final token = _serverToken;
+    if (token == null) {
+      if (conquered) _conquerCoin(wallet.conquered(songID));
+      return;
+    }
+    // The server decides the coin back (QA #108); a failure marks a full sync for later.
+    unawaited(accountApi.setConquered(token, songID, at).then((j) {
+      if (!conquered || j == null) return;
+      _setServerCoins(j);
+      _conquerCoin(((j['bonusCoins'] as num?)?.toInt() ?? 0, j['walletFull'] == true));
+    }, onError: (Object _) => prefs.setBool(_syncPendingKey, true)));
   }
 
   /// Song edit (Figma "가사 수정"): title, artist and, when given, new lyrics and translation
@@ -898,6 +913,9 @@ class AppModel extends ChangeNotifier {
   /// The account server; null keeps the account on this device only.
   AccountApi accountApi = AccountApi();
 
+  /// Push notifications; null until Firebase starts, and in tests.
+  Push? pushService;
+
   /// Revokes the Google grant on account deletion; tests replace it.
   @visibleForTesting
   Future<void> Function() googleDisconnect = GoogleAuth.disconnect;
@@ -921,11 +939,21 @@ class AppModel extends ChangeNotifier {
     if (accountApi.isConfigured) {
       final token = r.idToken;
       if (token == null) throw const AccountApiException('no ID token');
-      final session = await accountApi.register(token, name: r.account.name, country: _deviceCountry, musicApp: settings.musicService);
+      // A new account starts from the coins and streak this phone kept (QA #108).
+      final session = await accountApi.register(token,
+          name: r.account.name, country: _deviceCountry, musicApp: settings.musicService, guest: _guestWallet.guestJson);
       await secureStore.set(session.encode(), SecretKey.vinyloSession);
+      // The phone's coins went to the account (or the account had its own): none stay behind.
+      _guestWallet.coins = 0;
+      prefs.setString(_guestWalletKey, _guestWallet.encode());
+      _accountWallet = null;
+      prefs.remove(_accountWalletKey);
     }
     updateSettings((s) => s.account = r.account);
-    if (accountApi.isConfigured) await syncToServer();
+    if (accountApi.isConfigured) {
+      await syncToServer();
+      await refreshWallet();
+    }
   }
 
   /// Signs out on this device. The account stays on the server.
@@ -1097,6 +1125,221 @@ class AppModel extends ChangeNotifier {
   void resumeServerSync() {
     if (prefs.getBool(_syncPendingKey) == true) unawaited(syncToServer());
   }
+
+  // ── LP coins and the study streak (QA #108) ──
+  // Signed in on a build with a server: the server keeps the wallet and the app shows its last
+  // answer. Otherwise the phone keeps it (core/wallet.dart has the same rules).
+
+  static const _guestWalletKey = 'wallet.guest.v1';
+  static const _accountWalletKey = 'wallet.account.v1';
+
+  late final Wallet _guestWallet = Wallet.decode(prefs.getString(_guestWalletKey)) ?? _newGuestWallet();
+  Wallet? _accountWallet;
+
+  Wallet _newGuestWallet() {
+    final w = Wallet();
+    prefs.setString(_guestWalletKey, w.encode());
+    return w;
+  }
+
+  /// The wallet shown and used now.
+  Wallet get wallet => _serverToken == null
+      ? _guestWallet
+      : (_accountWallet ??= Wallet.decode(prefs.getString(_accountWalletKey)) ?? Wallet());
+
+  /// Today as coins and streaks count it (midnight Korean time).
+  String get walletDay => Wallet.dayOf(DateTime.now());
+
+  void _saveWallet() {
+    final w = wallet;
+    prefs.setString(identical(w, _guestWallet) ? _guestWalletKey : _accountWalletKey, w.encode());
+    notifyListeners();
+  }
+
+  /// Takes the server's wallet fields from any answer that has them.
+  void _setServerCoins(Map<String, dynamic> j) {
+    if (_serverToken == null || j['coinBalance'] is! num) return;
+    final w = wallet;
+    w.coins = (j['coinBalance'] as num).toInt();
+    if (j['unlimitedUpload'] is bool) w.unlimited = j['unlimitedUpload'] as bool;
+    if (j['streakDays'] is num) {
+      final fresh = Wallet.fromServer(j, goal: w.streakGoal);
+      w
+        ..streakDays = fresh.streakDays
+        ..lastStudyDay = fresh.lastStudyDay
+        ..streakRewards = fresh.streakRewards
+        ..streakGoal = fresh.streakGoal;
+    }
+    _saveWallet();
+  }
+
+  /// Asks the server for the wallet (signed in); nothing to do on the phone.
+  Future<void> refreshWallet() async {
+    final token = _serverToken;
+    if (token == null) return;
+    try {
+      _setServerCoins(await accountApi.coins(token));
+    } on AccountApiException {
+      // Offline: the last answer stays.
+    }
+  }
+
+  /// Pays one LP for adding a song. False when there is none (the sheet that offers ways to get
+  /// one opens then). Throws [AccountApiException] when the server cannot be reached.
+  Future<bool> payForSong() async {
+    final token = _serverToken;
+    if (token == null) {
+      final ok = wallet.spend();
+      if (ok) _saveWallet();
+      return ok;
+    }
+    try {
+      _setServerCoins(await accountApi.spendCoin(token));
+      return true;
+    } on AccountApiException catch (e) {
+      if (e.status != 402) rethrow;
+      wallet.coins = 0;
+      _saveWallet();
+      return false;
+    }
+  }
+
+  void _conquerCoin((int, bool) result) {
+    final (given, full) = result;
+    if (_serverToken == null) _saveWallet();
+    if (given > 0) {
+      showBanner(AppBanner(tr('곡을 정복해서 LP {0}개를 돌려받았어요.', ['$given'])));
+    } else if (full) {
+      showBanner(AppBanner(tr('LP가 가득 차 있어서 이번에는 LP를 받지 못했어요.')));
+    }
+  }
+
+  /// The study streak today (days in a row with a quiz level passed, Korean days).
+  int get streak => wallet.streakOn(walletDay);
+
+  /// Whether today already counts for the streak.
+  bool get studiedToday => wallet.studiedOn(walletDay);
+
+  /// The days a quiz level was passed (yyyy-mm-dd, Korean days), kept on this phone for the
+  /// streak calendar.
+  Set<String> get studyDays => (prefs.getStringList(_studyDaysKey) ?? const []).toSet();
+  static const _studyDaysKey = 'study.days.v1';
+
+  /// A quiz level passed: counts today for the study streak and gives its rewards.
+  void _studied() {
+    prefs.setStringList(_studyDaysKey, ({...studyDays, walletDay}.toList()..sort()));
+    final token = _serverToken;
+    if (token == null) {
+      final r = wallet.studied(walletDay);
+      if (r == null) return;
+      _saveWallet();
+      _streakNote(r.reached, r.coins);
+      return;
+    }
+    if (wallet.studiedOn(walletDay)) return;
+    unawaited(accountApi.study(token).then((j) {
+      _setServerCoins(j);
+      _streakNote([for (final d in (j['reached'] as List? ?? const [])) if (d is num) d.toInt()], (j['rewardCoins'] as num?)?.toInt() ?? 0);
+    }, onError: (Object _) {}));
+  }
+
+  void _streakNote(List<int> reached, int coins) {
+    if (reached.isEmpty) return;
+    final days = reached.last;
+    showBanner(AppBanner(coins > 0
+        ? tr('{0}일 연속 학습! LP {1}개를 받았어요.', ['$days', '$coins'])
+        : tr('{0}일 연속 학습! LP가 가득 차 있어서 LP는 받지 못했어요.', ['$days'])));
+  }
+
+  /// The streak goal: 7, 14 or 30 days (onboarding, My page).
+  void setStreakGoal(int days) {
+    wallet.streakGoal = days;
+    _saveWallet();
+    _toServer((api, token) => api.setStreakGoal(token, days));
+  }
+
+  /// Uses a coupon. Returns null when it worked, else what to tell the user.
+  Future<String?> redeemCoupon(String code) async {
+    final c = code.trim().toUpperCase();
+    if (!RegExp(r'^[A-Z0-9][A-Z0-9-]{2,31}$').hasMatch(c)) return tr('쿠폰 번호를 다시 확인해 주세요.');
+    if (!accountApi.isConfigured) return tr('지금은 쿠폰을 쓸 수 없어요.');
+    try {
+      final j = await accountApi.redeemCoupon(c, token: _serverToken, device: _installID, have: _serverToken == null ? wallet.coins : null);
+      final coins = (j['coins'] as num?)?.toInt() ?? 0;
+      if (_serverToken == null) {
+        wallet.addCoupon(coins);
+        _saveWallet();
+      } else {
+        _setServerCoins(j);
+      }
+      showBanner(AppBanner(tr('쿠폰으로 LP {0}개를 받았어요.', ['$coins'])));
+      return null;
+    } on AccountApiException catch (e) {
+      return switch (e.status) {
+        404 || 400 => tr('없는 쿠폰이에요. 번호를 다시 확인해 주세요.'),
+        409 => tr('이미 사용한 쿠폰이에요.'),
+        422 => tr('LP가 이미 가득 차 있어요. LP를 쓴 뒤에 다시 넣어 주세요.'),
+        410 => tr('기간이 지났거나 모두 사용된 쿠폰이에요.'),
+        429 => tr('오늘은 더 시도할 수 없어요. 내일 다시 해 주세요.'),
+        _ => tr('쿠폰을 확인하지 못했어요. 인터넷 연결을 확인해 주세요.'),
+      };
+    }
+  }
+
+  /// A tap on something not on sale yet (fake door test): [item] is coins_3, premium or ad, with
+  /// the user's feedback if any. Sent quietly; a failure is not shown.
+  Future<void> noteInterest(String item, {required String source, String? tapId, bool notify = false, String? comment, String? pushToken}) async {
+    try {
+      await _report({'kind': 'interest', 'item': item, 'source': source, 'tapId': tapId, 'notify': notify, 'comment': comment, 'pushToken': pushToken});
+    } on AccountApiException {
+      // Not counted this time.
+    }
+  }
+
+  /// "알려주세요" on a fake door. Notifications are asked for first in onboarding; whoever did not
+  /// allow them is asked once more here. The wish is kept on the phone too (for an in-app notice
+  /// when it opens) and sent with the phone's push address. Returns whether a push can reach it.
+  Future<bool> notifyWhenOpen(String item, {required String source, String? tapId}) async {
+    prefs.setStringList(_waitKey, {...?prefs.getStringList(_waitKey), item}.toList());
+    String? token;
+    final p = pushService;
+    if (p != null && (await p.allowed || await p.ask())) token = await p.token();
+    await noteInterest(item, source: source, tapId: tapId, notify: true, pushToken: token);
+    track('fake_door_notify', {'item': item, 'source': source, 'push': token != null ? 'yes' : 'no'});
+    return token != null;
+  }
+
+  /// A usage event for Google Analytics (QA #108 fake door funnel: coin_sheet_open →
+  /// fake_door_tap → fake_door_feedback / fake_door_notify). Nothing without Firebase.
+  void track(String name, Map<String, Object> params) => pushService?.logEvent(name, params);
+
+  /// The tab or library screen showing, for Google Analytics (see ScreenTracker).
+  String get screenName {
+    if (selectedTab == AppTab.library && libraryPath.isNotEmpty) {
+      return switch (libraryPath.last) {
+        SearchRoute() => 'search',
+        AddRoute() => 'add_song',
+        CoverSelectRoute() => 'cover_select',
+        TranslatingRoute() => 'translating',
+        SavedRoute() => 'song_saved_lines',
+        PlayerRoute() => 'player',
+        SpotifyListRoute() => 'spotify_list',
+      };
+    }
+    return switch (selectedTab) {
+      AppTab.library => 'home',
+      AppTab.quiz => 'quiz_tab',
+      AppTab.phrases => 'saved_tab',
+      AppTab.my => 'my_page',
+    };
+  }
+
+  /// A screen_view for Google Analytics. Nothing without Firebase.
+  void logScreen(String name) => pushService?.logScreen(name);
+
+  /// What this phone asked to be told about (coins_3, premium, ad).
+  List<String> get waitingFor => prefs.getStringList(_waitKey) ?? const [];
+  static const _waitKey = 'fakedoor.notify.v1';
 
   /// At most this many lines go with a translation report (server: REPORT_LINES).
   static const reportLines = 3;
@@ -1893,6 +2136,7 @@ class AppModel extends ChangeNotifier {
   /// the song.
   bool passQuizLevel(String songID, int level, {int? score}) {
     quiz.pass(songID, level);
+    _studied();
     if (score != null) {
       final best = quiz.recordScore(songID, level, score);
       _toServer((api, token) => api.putQuiz(token, songID, level, score: best, completedAt: DateTime.now()));
@@ -1964,9 +2208,21 @@ extension ModelContext on BuildContext {
   AppModel get readModel => AppScope.read(this);
 }
 
+/// The installed app's version and build (pubspec.yaml's `version`, e.g. 0.18.17+53), read when the
+/// app starts; shown on My page and sent with reports. "dev" where it cannot be read (tests).
+String get appVersion => _appVersion;
+String _appVersion = 'dev';
+
+Future<void> _loadAppVersion() async {
+  try {
+    final p = await PackageInfo.fromPlatform();
+    _appVersion = p.buildNumber.isEmpty ? p.version : '${p.version}+${p.buildNumber}';
+  } catch (_) {
+    // Keeps "dev".
+  }
+}
+
 /// Exposes kDebugMode-free platform name for copy that differs between Android and iOS.
-/// The app's version as people see it (pubspec.yaml's name), sent with reports.
-const appVersion = '0.18.7';
 
 bool get isIOS => defaultTargetPlatform == TargetPlatform.iOS;
 

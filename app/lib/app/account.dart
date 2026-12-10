@@ -149,8 +149,10 @@ class AccountApi {
   /// Signs in with a Google ID token or Apple identity token: creates or updates the user and
   /// returns a session. [name] is sent when Apple gave one (only on the first sign-in);
   /// [country] is the device region (2 letters).
-  Future<AccountSession> register(String idToken, {String? name, String? country, String? musicApp}) async {
-    final j = await _send('POST', '/v1/me', idToken, {'name': ?name, 'country': ?country, 'musicApp': ?musicApp});
+  /// [guest] is the wallet the phone kept without an account (Wallet.guestJson): a new account
+  /// starts from it (QA #108).
+  Future<AccountSession> register(String idToken, {String? name, String? country, String? musicApp, Map<String, Object?>? guest}) async {
+    final j = await _send('POST', '/v1/me', idToken, {'name': ?name, 'country': ?country, 'musicApp': ?musicApp, 'guest': ?guest});
     final s = j?['session'];
     if (s is! Map || s['token'] is! String || s['expiresAt'] is! num) throw const AccountApiException('no session');
     return AccountSession(s['token'] as String, DateTime.fromMillisecondsSinceEpoch((s['expiresAt'] as num).toInt() * 1000));
@@ -175,14 +177,40 @@ class AccountApi {
       _send('PUT', '/v1/quiz/${Uri.encodeComponent(songID)}/$level', token,
           {'score': score, 'completedAt': completedAt?.toUtc().toIso8601String()});
 
-  Future<void> setConquered(String token, String songID, DateTime? at) => at == null
+  /// Conquered (or not, [at] null). Conquering answers `{bonusCoins, walletFull, coinBalance}`.
+  Future<Map<String, dynamic>?> setConquered(String token, String songID, DateTime? at) => at == null
       ? _send('DELETE', '/v1/conquered/${Uri.encodeComponent(songID)}', token)
       : _send('PUT', '/v1/conquered/${Uri.encodeComponent(songID)}', token, {'conqueredAt': at.toUtc().toIso8601String()});
 
+  // ── Coins and study streak (QA #108) ──
+
+  /// The wallet: coinBalance, coinCap, unlimitedUpload, streakDays, lastStudyDay, streakRewards,
+  /// streakGoal, ledger.
+  Future<Map<String, dynamic>> coins(String token) async => (await _send('GET', '/v1/coins', token)) ?? const {};
+
+  /// Pays one coin for adding [songID]; throws with status 402 when there is none.
+  Future<Map<String, dynamic>> spendCoin(String token, {String? songID}) async =>
+      (await _send('POST', '/v1/coins/spend', token, {'reason': 'upload', 'songId': ?songID})) ?? const {};
+
+  /// A quiz level passed today: the wallet plus {counted, reached, rewardCoins}.
+  Future<Map<String, dynamic>> study(String token) async => (await _send('POST', '/v1/study', token)) ?? const {};
+
+  Future<void> setStreakGoal(String token, int days) => _send('PATCH', '/v1/me', token, {'streakGoal': days});
+
+  /// Uses a coupon: `{coins, coinBalance}` (coinBalance null without an account). Throws with
+  /// 404 (unknown), 410 (expired or used up), 409 (used already), 429 (too many tries).
+  /// [have]: the LP on the phone when signed out, for coupons that fill the wallet up.
+  Future<Map<String, dynamic>> redeemCoupon(String code, {String? token, required String device, int? have}) async =>
+      (await _sendOpen('/v1/coupons/redeem', {'code': code, 'have': ?have}, token: token, device: device)) ?? const {};
+
   /// A report or feedback (POST /v1/reports): with the session when signed in, else anonymously
   /// with the app's install id, which the server only uses to limit how many come in a day.
-  Future<void> sendReport(Map<String, Object?> body, {String? token, required String device}) async {
-    final req = http.Request('POST', Uri.parse('$base/v1/reports'))
+  Future<void> sendReport(Map<String, Object?> body, {String? token, required String device}) =>
+      _sendOpen('/v1/reports', body, token: token, device: device);
+
+  /// A POST that works signed in or not: the install id stands for the phone without an account.
+  Future<Map<String, dynamic>?> _sendOpen(String path, Map<String, Object?> body, {String? token, required String device}) async {
+    final req = http.Request('POST', Uri.parse('$base$path'))
       ..headers['content-type'] = 'application/json'
       ..headers['x-vinylo-device'] = device;
     if (token != null) req.headers['authorization'] = 'Bearer $token';
@@ -199,6 +227,11 @@ class AccountApi {
         message = '${(jsonDecode(r.body) as Map)['error'] ?? message}';
       } catch (_) {}
       throw AccountApiException(message, r.statusCode);
+    }
+    try {
+      return Map<String, dynamic>.from(jsonDecode(r.body) as Map);
+    } catch (_) {
+      return null;
     }
   }
 

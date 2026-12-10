@@ -12,10 +12,11 @@ import '../app/theme.dart';
 import '../core/collection.dart';
 import '../core/lyrics.dart' show TrackMatcher;
 import '../core/models.dart';
+import 'coin_sheet.dart';
 import 'components.dart';
 import 'song_actions.dart';
+import 'streak.dart';
 import 'covers.dart';
-import 'share_card.dart';
 import 'spotify_library.dart';
 
 /// FG-01 Library ("내 컬렉션"), following the Figma home frame and the Notion home ideas:
@@ -46,22 +47,14 @@ class _LibraryViewState extends State<LibraryView> {
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 8, 8, 0),
             child: Row(children: [
-              // The record mark from the Figma start frame, next to the wordmark (0.14.0).
-              Image.asset('assets/brand/vinylo_logo.png', width: 22, height: 22, semanticLabel: 'Vinylo'),
-              const SizedBox(width: 8),
+              // The wordmark alone; the record mark next to it went with the LP coins (QA #108).
               Text('Vinylo', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: -0.2, color: t.textPrimary)),
               const Spacer(),
-              if (songs.isNotEmpty)
-                IconButton(
-                  tooltip: tr('내 컬렉션 자랑하기'),
-                  onPressed: () => showShareCard(context),
-                  icon: Icon(Icons.ios_share_rounded, size: 22, color: t.textSecondary),
-                ),
-              IconButton(
-                tooltip: tr('설정'),
-                onPressed: model.openSettings,
-                icon: Icon(Icons.settings_outlined, size: 22, color: t.textSecondary),
-              ),
+              // The study streak, then LP coins (QA #108). Sharing and settings live on My page.
+              const StreakChip(),
+              const SizedBox(width: 6),
+              const CoinChip(),
+              const SizedBox(width: 12),
             ]),
           ),
           // Figma "head": title + count.
@@ -84,7 +77,7 @@ class _LibraryViewState extends State<LibraryView> {
                   onChanged: (v) => model.updateSettings((x) => x.libraryLayout = v),
                 ),
                 const Spacer(),
-                _AddPill(onTap: () => model.openAdd()),
+                _AddPill(onTap: () => startAddSong(context)),
               ]),
             ),
           Expanded(
@@ -1208,7 +1201,7 @@ class _EmptyHome extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.theme;
     final model = context.model;
-    void search() => model.openAdd();
+    void search() => startAddSong(context);
     return ListView(padding: EdgeInsets.only(top: 12, bottom: _bottomPad(model)), children: [
       SizedBox(
         height: 250,

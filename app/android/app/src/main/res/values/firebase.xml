@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Firebase project vinylo-e9fb7 (QA #98): what the google-services Gradle plugin would generate
+     from google-services.json. Analytics reads google_app_id from here when the app starts, before
+     Dart sets Firebase up (lib/app/firebase_options.dart holds the same values). -->
+<resources tools:keep="@string/google_app_id,@string/gcm_defaultSenderId,@string/google_api_key,@string/project_id,@string/google_storage_bucket" xmlns:tools="http://schemas.android.com/tools">
+    <string name="google_app_id" translatable="false">1:1030969691573:android:697d118ea6b29961d8ddfc</string>
+    <string name="gcm_defaultSenderId" translatable="false">1030969691573</string>
+    <string name="google_api_key" translatable="false">AIzaSyAsXXPrjtUjfxonj4PaJtkqlOktetptaJs</string>
+    <string name="google_crash_reporting_api_key" translatable="false">AIzaSyAsXXPrjtUjfxonj4PaJtkqlOktetptaJs</string>
+    <string name="project_id" translatable="false">vinylo-e9fb7</string>
+    <string name="google_storage_bucket" translatable="false">vinylo-e9fb7.firebasestorage.app</string>
+</resources>

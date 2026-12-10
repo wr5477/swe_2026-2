@@ -8,6 +8,8 @@ import 'package:http/testing.dart';
 import 'package:lyrics_translator/app/account.dart';
 import 'package:lyrics_translator/app/app_model.dart';
 import 'package:lyrics_translator/app/google_auth.dart';
+import 'package:lyrics_translator/app/push.dart';
+import 'package:lyrics_translator/app/screen_tracker.dart';
 import 'package:lyrics_translator/core/collection.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -127,7 +129,10 @@ void main() {
     test('sign-in registers on the server first, then keeps the account', () async {
       model.accountApi = AccountApi(base: 'https://api.example.com', client: server());
       await model.completeSignIn(const SignInResult(AccountInfo(provider: 'apple', id: '001.x', name: 'Kim'), idToken: 'tok', authorizationCode: 'c'));
-      expect(sent.single.headers['authorization'], 'Bearer tok');
+      expect(sent.first.headers['authorization'], 'Bearer tok');
+      // The phone's LP go along for a new account (QA #108); then the wallet is asked for.
+      expect((jsonDecode(sent.first.body) as Map)['guest'], containsPair('coins', 3));
+      expect(sent.map((r) => '${r.method} ${r.url.path}'), ['POST /v1/me', 'GET /v1/coins']);
       expect(model.account?.provider, 'apple');
     });
 
@@ -139,14 +144,14 @@ void main() {
       model.accountApi = AccountApi(base: 'https://api.example.com', client: server());
       await model.completeSignIn(const SignInResult(AccountInfo(provider: 'apple', id: '1'), idToken: 'tok'));
       // Full sync of the song added before sign-in.
-      expect(sent.map((r) => '${r.method} ${r.url.path}'), ['POST /v1/me', 'PUT /v1/songs/$id']);
+      expect(sent.map((r) => '${r.method} ${r.url.path}'), ['POST /v1/me', 'PUT /v1/songs/$id', 'GET /v1/coins']);
       model.setConquered(id, true);
       model.passQuizLevel(id, 1, score: 90);
       model.editSong(id, title: 'Day Off (Live)', artist: 'Band');
       await model.reportTranslation(id, reason: ReportReason.offensive, comment: 'too strong');
       await pumpEventQueue();
-      expect(sent.skip(2).map((r) => '${r.method} ${r.url.path}'),
-          containsAll(['PUT /v1/conquered/$id', 'PUT /v1/quiz/$id/1', 'PUT /v1/songs/$id', 'POST /v1/reports']));
+      expect(sent.skip(3).map((r) => '${r.method} ${r.url.path}'),
+          containsAll(['PUT /v1/conquered/$id', 'PUT /v1/quiz/$id/1', 'POST /v1/study', 'PUT /v1/songs/$id', 'POST /v1/reports']));
       expect(sent.skip(1).every((r) => r.headers['authorization'] == 'Bearer sess'), isTrue);
       expect(sent.any((r) => r.body.contains('secret lyric')), isFalse, reason: 'no lyrics without lines picked');
       final report = jsonDecode(sent.firstWhere((r) => r.url.path == '/v1/reports').body) as Map;
@@ -183,6 +188,34 @@ void main() {
       expect([feedback['kind'], feedback['category'], feedback['message'], feedback['email'], feedback['appVersion']], ['feedback', 'idea', '좋아요', 'a@b.co', appVersion]);
     });
 
+    test('"알려주세요" asks for notifications once more and sends the push address with the wish', () async {
+      model.accountApi = AccountApi(base: 'https://api.example.com', client: server());
+      final push = _FakePush(allow: true);
+      model.pushService = push;
+      expect(await model.notifyWhenOpen('premium', source: 'coin_chip'), isTrue);
+      expect(push.asked, 1);
+    expect(push.events, ['fake_door_notify']);
+      final body = jsonDecode(sent.single.body) as Map;
+      expect([body['kind'], body['item'], body['notify'], body['pushToken']], ['interest', 'premium', true, 'tok-1']);
+      // Not allowed: no address, and the wish is still kept on the phone.
+      model.pushService = _FakePush(allow: false);
+      expect(await model.notifyWhenOpen('ad', source: 'out_of_lp'), isFalse);
+      expect((jsonDecode(sent.last.body) as Map).containsKey('pushToken'), isFalse);
+      expect(model.waitingFor, unorderedEquals(['premium', 'ad']));
+    });
+
+    test('screens go to Google Analytics once per change: tabs, library screens', () async {
+      final push = _FakePush(allow: true);
+      model.pushService = push;
+      ScreenTracker.instance.attach(model);
+      model.selectTab(AppTab.quiz);
+      model.selectTab(AppTab.quiz);
+      model.selectTab(AppTab.library);
+      model.openAdd();
+      model.selectTab(AppTab.my);
+      expect(push.screens, ['home', 'quiz_tab', 'home', 'search', 'my_page']);
+    });
+
     test('a server failure leaves the app signed out', () async {
       model.accountApi = AccountApi(base: 'https://api.example.com', client: MockClient((r) async => http.Response('{"error":"down"}', 503)));
       await expectLater(model.completeSignIn(const SignInResult(AccountInfo(provider: 'apple', id: '1'), idToken: 'tok')), throwsA(isA<AccountApiException>()));
@@ -208,4 +241,28 @@ void main() {
       expect(model.account, isNull);
     });
   });
+}
+
+class _FakePush implements Push {
+  final bool allow;
+  int asked = 0;
+  _FakePush({required this.allow});
+  @override
+  Future<bool> get allowed async => false;
+  @override
+  Future<bool> ask() async {
+    asked++;
+    return allow;
+  }
+
+  @override
+  Future<String?> token() async => 'tok-1';
+
+  final events = <String>[];
+  @override
+  void logEvent(String name, Map<String, Object> params) => events.add(name);
+
+  final screens = <String>[];
+  @override
+  void logScreen(String name) => screens.add(name);
 }

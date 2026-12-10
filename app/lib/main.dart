@@ -2,6 +2,8 @@ import 'package:flutter/material.dart' hide Route;
 import 'package:flutter/services.dart';
 
 import 'app/app_model.dart';
+import 'app/push.dart';
+import 'app/screen_tracker.dart';
 import 'app/i18n.dart';
 import 'app/theme.dart';
 import 'ui/add_song.dart';
@@ -23,6 +25,11 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final model = await AppModel.create();
   runApp(LyricsTranslatorApp(model: model));
+  // Push notifications and usage numbers (QA #98); the first frame does not wait for them.
+  Push.start(onForeground: (title, body) => model.showBanner(AppBanner([title, body].whereType<String>().join('\n')))).then((p) {
+    model.pushService = p;
+    ScreenTracker.instance.attach(model);
+  });
 }
 
 class LyricsTranslatorApp extends StatefulWidget {
@@ -33,8 +40,9 @@ class LyricsTranslatorApp extends StatefulWidget {
   State<LyricsTranslatorApp> createState() => _LyricsTranslatorAppState();
 }
 
-class _LyricsTranslatorAppState extends State<LyricsTranslatorApp>
-    with WidgetsBindingObserver {
+class _LyricsTranslatorAppState extends State<LyricsTranslatorApp> with WidgetsBindingObserver {
+  final _screens = ScreenTracker.instance.observer();
+
   @override
   void initState() {
     super.initState();
@@ -48,8 +56,7 @@ class _LyricsTranslatorAppState extends State<LyricsTranslatorApp>
   }
 
   @override
-  void didChangeAppLifecycleState(AppLifecycleState state) =>
-      widget.model.handleLifecycle(state);
+  void didChangeAppLifecycleState(AppLifecycleState state) => widget.model.handleLifecycle(state);
 
   @override
   Widget build(BuildContext context) {
@@ -65,21 +72,15 @@ class _LyricsTranslatorAppState extends State<LyricsTranslatorApp>
             // A new key rebuilds every screen (including const widgets) when the app language changes.
             key: ValueKey('ui-${I18n.lang}'),
             title: 'Vinylo',
+            navigatorObservers: [_screens],
             debugShowCheckedModeBanner: false,
             theme: theme.material,
             builder: (context, child) => AppThemeScope(
               theme: theme,
-              child: AnnotatedRegion<SystemUiOverlayStyle>(
-                value: theme.isDark
-                    ? SystemUiOverlayStyle.light
-                    : SystemUiOverlayStyle.dark,
-                child: child!,
-              ),
+              child: AnnotatedRegion<SystemUiOverlayStyle>(value: theme.isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark, child: child!),
             ),
             // First run: sign-in and the Gemini key (Figma 00 to 00-4); then the tabs.
-            home: widget.model.settings.hasOnboarded
-                ? const MainTabView()
-                : const OnboardingFlow(),
+            home: widget.model.settings.hasOnboarded ? const MainTabView() : const OnboardingFlow(),
           );
         },
       ),
@@ -94,15 +95,10 @@ class MainTabView extends StatefulWidget {
   State<MainTabView> createState() => _MainTabViewState();
 }
 
-class _MainTabViewState extends State<MainTabView>
-    with SingleTickerProviderStateMixin {
+class _MainTabViewState extends State<MainTabView> with SingleTickerProviderStateMixin {
   final _libraryNav = GlobalKey<NavigatorState>();
   // A short cross-fade when the tab changes; the tabs themselves stay alive in the IndexedStack.
-  late final AnimationController _fade = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 200),
-    value: 1,
-  );
+  late final AnimationController _fade = AnimationController(vsync: this, duration: const Duration(milliseconds: 200), value: 1);
 
   @override
   void dispose() {
@@ -118,9 +114,9 @@ class _MainTabViewState extends State<MainTabView>
     // The library's screens carry their own tab bar (see _withTabBar); this one serves the other tabs.
     Widget tabBar() => _tabBar(model, t, model.nowPlaying != null && model.showsMiniPlayer);
     Widget faded(Widget child) => FadeTransition(
-          opacity: CurvedAnimation(parent: _fade, curve: Curves.easeOut),
-          child: child,
-        );
+      opacity: CurvedAnimation(parent: _fade, curve: Curves.easeOut),
+      child: child,
+    );
 
     return PopScope(
       canPop: model.selectedTab == AppTab.library && model.libraryPath.isEmpty,
@@ -142,12 +138,8 @@ class _MainTabViewState extends State<MainTabView>
                 Navigator(
                   key: _libraryNav,
                   pages: [
-                    MaterialPage(
-                      key: const ValueKey('library'),
-                      child: _withTabBar(faded(const LibraryView()), tabBar()),
-                    ),
-                    for (final (i, r) in model.libraryPath.indexed)
-                      _page(r, i, _showsTabBar(model.libraryPath, i) ? tabBar : null),
+                    MaterialPage(key: const ValueKey('library'), child: _withTabBar(faded(const LibraryView()), tabBar())),
+                    for (final (i, r) in model.libraryPath.indexed) _page(r, i, _showsTabBar(model.libraryPath, i) ? tabBar : null),
                   ],
                   onDidRemovePage: (page) {
                     // Called for user pops (back gesture); declarative removals no longer match the path.
@@ -187,9 +179,7 @@ class _MainTabViewState extends State<MainTabView>
                 child: BannerView(
                   message: b.message,
                   actionTitle: b.actionTitle,
-                  action: b.actionTitle == null
-                      ? null
-                      : (b.onAction ?? model.openSettings),
+                  action: b.actionTitle == null ? null : (b.onAction ?? model.openSettings),
                   dismiss: () => model.showBanner(null),
                 ),
               ),
@@ -223,7 +213,9 @@ class _MainTabViewState extends State<MainTabView>
 
   /// A library screen with the tab bar as part of it: the bar slides away with the screen, so the
   /// screen keeps its height while the player opens over it. Its own messenger keeps snack bars above the bar.
-  Widget _withTabBar(Widget child, Widget bar) => ScaffoldMessenger(child: Scaffold(body: child, bottomNavigationBar: bar));
+  Widget _withTabBar(Widget child, Widget bar) => ScaffoldMessenger(
+    child: Scaffold(body: child, bottomNavigationBar: bar),
+  );
 
   /// The tab bar, with the mini player docked on top of it as one full-width box.
   Widget _tabBar(AppModel model, AppTheme t, bool showMini) {
@@ -281,44 +273,13 @@ class _MainTabViewState extends State<MainTabView>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (showMini) ...[
-              const MiniPlayer(),
-              Divider(
-                height: 1,
-                thickness: 1,
-                color: t.stroke.withValues(alpha: 0.6),
-              ),
-            ],
+            if (showMini) ...[const MiniPlayer(), Divider(height: 1, thickness: 1, color: t.stroke.withValues(alpha: 0.6))],
             Row(
               children: [
-                tab(
-                  AppTab.library,
-                  Icons.home_outlined,
-                  Icons.home_rounded,
-                  tr('라이브러리'),
-                  tr('홈'),
-                ),
-                tab(
-                  AppTab.quiz,
-                  Icons.quiz_outlined,
-                  Icons.quiz_rounded,
-                  tr('퀴즈'),
-                  tr('퀴즈'),
-                ),
-                tab(
-                  AppTab.phrases,
-                  Icons.star_outline_rounded,
-                  Icons.star_rounded,
-                  tr('문장 저장함'),
-                  tr('즐겨찾기'),
-                ),
-                tab(
-                  AppTab.my,
-                  Icons.person_outline_rounded,
-                  Icons.person_rounded,
-                  tr('마이페이지'),
-                  tr('마이페이지'),
-                ),
+                tab(AppTab.library, Icons.home_outlined, Icons.home_rounded, tr('라이브러리'), tr('홈')),
+                tab(AppTab.quiz, Icons.quiz_outlined, Icons.quiz_rounded, tr('퀴즈'), tr('퀴즈')),
+                tab(AppTab.phrases, Icons.star_outline_rounded, Icons.star_rounded, tr('문장 저장함'), tr('즐겨찾기')),
+                tab(AppTab.my, Icons.person_outline_rounded, Icons.person_rounded, tr('마이페이지'), tr('마이페이지')),
               ],
             ),
           ],
@@ -341,19 +302,12 @@ class _MainTabViewState extends State<MainTabView>
 
   Page<void> _page(Route r, int i, Widget Function()? tabBar) {
     final Widget child = switch (r) {
-      SearchRoute(:final prefill, :final hint) => SearchView(
-        initialQuery: prefill,
-        hint: hint,
-      ),
+      SearchRoute(:final prefill, :final hint) => SearchView(initialQuery: prefill, hint: hint),
       AddRoute(:final draft) => AddSongView(draft: draft),
       CoverSelectRoute(:final draft) => CoverSelectView(draft: draft),
       TranslatingRoute(:final songID) => TranslatingView(songID: songID),
       SavedRoute(:final songID) => SavedView(songID: songID),
-      PlayerRoute(:final songID, :final openTiming, :final play) => PlayerView(
-        songID: songID,
-        openTiming: openTiming,
-        play: play,
-      ),
+      PlayerRoute(:final songID, :final openTiming, :final play) => PlayerView(songID: songID, openTiming: openTiming, play: play),
       SpotifyListRoute(:final list) => SpotifyTracksView(list: list),
     };
     return MaterialPage(key: _keyFor(r, i), child: tabBar == null ? child : _withTabBar(child, tabBar()));

@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart' hide Route;
 
+import '../app/account.dart';
 import '../app/app_model.dart';
 import '../app/i18n.dart';
 import '../app/theme.dart';
 import '../core/llm.dart';
 import '../core/models.dart';
+import 'coin_sheet.dart';
 import 'components.dart';
 import 'lyrics_browser.dart';
 
@@ -194,6 +196,17 @@ Future<void> addToCollection(BuildContext context, AddSongDraft draft, {String? 
     if (choice == 'open') model.setPath([PlayerRoute(existing.id)]);
     if (choice != 'add') return;
   }
+  // One LP per song (QA #108); none left: the sheet with ways to get one.
+  try {
+    if (!await model.payForSong()) {
+      if (context.mounted) await showCoinSheet(context);
+      return;
+    }
+  } on AccountApiException {
+    model.showBanner(AppBanner(tr('LP를 확인하지 못했어요. 인터넷 연결을 확인해 주세요.')));
+    return;
+  }
+  if (!context.mounted) return;
   if (model.settings.engine.isCloud && !model.currentEngine().isAvailable) {
     model.showBanner(AppBanner(LLMError.missingAPIKey.userMessage, actionTitle: tr('설정')));
   }

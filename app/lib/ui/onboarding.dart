@@ -7,8 +7,11 @@ import '../app/account.dart';
 import '../app/app_model.dart';
 import '../app/i18n.dart';
 import '../app/platform_services.dart';
+import '../app/screen_tracker.dart';
 import '../app/theme.dart';
 import '../core/llm.dart';
+import '../core/wallet.dart';
+import 'coin_sheet.dart';
 import 'components.dart';
 import 'gemini_key_guide_graphic.dart';
 import 'music_service_picker.dart';
@@ -25,8 +28,13 @@ class OnboardingFlow extends StatefulWidget {
 
 class _OnboardingFlowState extends State<OnboardingFlow> {
   final _nav = GlobalKey<NavigatorState>();
+  final _screens = ScreenTracker.instance.observer();
 
-  void _push(Widget page) => _nav.currentState!.push(MaterialPageRoute(builder: (_) => page));
+  void _push(Widget page) => _nav.currentState!.push(MaterialPageRoute(settings: ScreenTracker.named(_screen(page)), builder: (_) => page));
+
+  /// The step's name for Google Analytics, e.g. onboarding_streak_goal for OnboardingStreakGoal.
+  static String _screen(Widget page) =>
+      'onboarding${page.runtimeType.toString().replaceFirst('Onboarding', '').replaceAllMapped(RegExp('[A-Z]'), (m) => '_${m[0]!.toLowerCase()}')}';
 
   void _finish() => context.readModel.updateSettings((s) => s.hasOnboarded = true);
 
@@ -39,13 +47,20 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
       },
       child: Navigator(
         key: _nav,
+        observers: [_screens],
         // First the music app the user listens with (to be designed further), then sign-in.
-        onGenerateRoute: (_) => MaterialPageRoute(builder: (_) => OnboardingMusicApp(onNext: () => _push(_start()))),
+        onGenerateRoute: (_) => MaterialPageRoute(
+          settings: ScreenTracker.named('onboarding_music_app'),
+          builder: (_) => OnboardingMusicApp(onNext: () => _push(_start())),
+        ),
       ),
     );
   }
 
-  Widget _start() => OnboardingStart(onSignedIn: () => _push(_aiIntro()), onSkip: () => _push(_aiIntro()));
+  Widget _start() => OnboardingStart(onSignedIn: () => _push(_goal()), onSkip: () => _push(_goal()));
+
+  // After sign-in, so a signed-in user's goal goes to the server (QA #108).
+  Widget _goal() => OnboardingStreakGoal(onNext: () => _push(_aiIntro()));
 
   Widget _aiIntro() => OnboardingAIIntro(onConnect: () => _push(_keyGuide()), onLater: _finish);
 
@@ -68,6 +83,38 @@ class OnboardingMusicApp extends StatelessWidget {
       subtitle: tr('앨범을 누르면 이 앱에서 노래를 틀어요'),
       body: [MusicServiceChooser(value: model.musicService, onChanged: model.setMusicService)],
       primary: PrimaryButton(model.musicService == null ? tr('나중에 고를게요') : tr('다음'), onPressed: onNext),
+    );
+  }
+}
+
+// ─────────────── 학습 목표 (QA #108) ───────────────
+
+class OnboardingStreakGoal extends StatelessWidget {
+  final VoidCallback onNext;
+  const OnboardingStreakGoal({super.key, required this.onNext});
+
+  @override
+  Widget build(BuildContext context) {
+    final model = context.model;
+    final t = context.theme;
+    return _Step(
+      title: tr('며칠 연속으로\n공부해 볼까요?'),
+      subtitle: tr('퀴즈 한 단계를 통과하면 하루가 채워져요. 한 번 정한 목표는 바꿀 수 없어요.'),
+      body: [
+        const StreakGoalPicker(),
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            const LpCoin(size: 20),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(tr('LP는 노래를 추가할 때 1개씩 써요. 처음 {0}개를 드려요.', [Wallet.start]), style: TextStyle(fontSize: 13, height: 1.4, color: t.textSecondary)),
+            ),
+          ],
+        ),
+      ],
+      // A goal is required here, and stays: it cannot be changed later (QA #108).
+      primary: PrimaryButton(tr('다음'), onPressed: model.wallet.streakGoal == null ? null : onNext),
     );
   }
 }
@@ -145,30 +192,35 @@ class _OnboardingStartState extends State<OnboardingStart> {
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: SizedBox(
             width: double.infinity,
-            child: Column(children: [
-            const Spacer(flex: 3),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(22),
-              child: Image.asset('assets/brand/app_icon.png', width: 96, height: 96, semanticLabel: 'Vinylo'),
+            child: Column(
+              children: [
+                const Spacer(flex: 3),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(22),
+                  child: Image.asset('assets/brand/app_icon.png', width: 96, height: 96, semanticLabel: 'Vinylo'),
+                ),
+                const SizedBox(height: 28),
+                Text(
+                  'Vinylo',
+                  style: TextStyle(fontSize: 28, fontWeight: FontWeight.w500, letterSpacing: -0.4, color: t.textPrimary),
+                ),
+                const SizedBox(height: 10),
+                Text('SPIN IT. READ IT. KEEP IT.', style: TextStyle(fontSize: 12, letterSpacing: 0.2, color: t.textSecondary)),
+                const Spacer(flex: 4),
+                for (final b in buttons) ...[b, const SizedBox(height: 10)],
+                // Without a sign-in option in this build (no client ID yet), or for users who want to
+                // look around first: everything except the account works without signing in.
+                if (buttons.isEmpty)
+                  FilledButton(onPressed: widget.onSkip, style: filled, child: Text(tr('시작하기')))
+                else
+                  TextButton(
+                    onPressed: _busy ? null : widget.onSkip,
+                    style: TextButton.styleFrom(foregroundColor: t.textSecondary),
+                    child: Text(tr('로그인 없이 둘러보기')),
+                  ),
+                const SizedBox(height: 24),
+              ],
             ),
-            const SizedBox(height: 28),
-            Text('Vinylo', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w500, letterSpacing: -0.4, color: t.textPrimary)),
-            const SizedBox(height: 10),
-            Text('SPIN IT. READ IT. KEEP IT.', style: TextStyle(fontSize: 12, letterSpacing: 0.2, color: t.textSecondary)),
-            const Spacer(flex: 4),
-            for (final b in buttons) ...[b, const SizedBox(height: 10)],
-            // Without a sign-in option in this build (no client ID yet), or for users who want to
-            // look around first: everything except the account works without signing in.
-            if (buttons.isEmpty)
-              FilledButton(onPressed: widget.onSkip, style: filled, child: Text(tr('시작하기')))
-            else
-              TextButton(
-                onPressed: _busy ? null : widget.onSkip,
-                style: TextButton.styleFrom(foregroundColor: t.textSecondary),
-                child: Text(tr('로그인 없이 둘러보기')),
-              ),
-            const SizedBox(height: 24),
-            ]),
           ),
         ),
       ),
@@ -225,11 +277,14 @@ class _Step extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.theme;
-    final footer = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if (primary != null) Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 4), child: primary),
-      if (secondary != null) Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: secondary),
-      const SizedBox(height: 12),
-    ]);
+    final footer = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (primary != null) Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 4), child: primary),
+        if (secondary != null) Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: secondary),
+        const SizedBox(height: 12),
+      ],
+    );
     return Scaffold(
       backgroundColor: t.background,
       appBar: AppBar(
@@ -243,27 +298,33 @@ class _Step extends StatelessWidget {
       body: SafeArea(
         top: false,
         bottom: !solidFooter,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Expanded(
-            child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 16), children: [
-              Text(title, style: TextStyle(fontSize: 24, height: 32 / 24, fontWeight: FontWeight.w600, letterSpacing: -0.5, color: t.textPrimary)),
-              if (subtitle != null) ...[
-                const SizedBox(height: 6),
-                Text(subtitle!, style: TextStyle(fontSize: 14, color: t.textTertiary)),
-              ],
-              SizedBox(height: bodyGap),
-              ...body,
-            ]),
-          ),
-          if (solidFooter)
-            Container(
-              color: t.background,
-              padding: EdgeInsets.only(top: 10, bottom: MediaQuery.paddingOf(context).bottom),
-              child: footer,
-            )
-          else
-            footer,
-        ]),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(fontSize: 24, height: 32 / 24, fontWeight: FontWeight.w600, letterSpacing: -0.5, color: t.textPrimary),
+                  ),
+                  if (subtitle != null) ...[const SizedBox(height: 6), Text(subtitle!, style: TextStyle(fontSize: 14, color: t.textTertiary))],
+                  SizedBox(height: bodyGap),
+                  ...body,
+                ],
+              ),
+            ),
+            if (solidFooter)
+              Container(
+                color: t.background,
+                padding: EdgeInsets.only(top: 10, bottom: MediaQuery.paddingOf(context).bottom),
+                child: footer,
+              )
+            else
+              footer,
+          ],
+        ),
       ),
     );
   }
@@ -306,37 +367,63 @@ class OnboardingAIIntro extends StatelessWidget {
             border: Border.all(color: (t.isDark ? Colors.white : Colors.black).withValues(alpha: t.isDark ? 0.08 : 0.05)),
             borderRadius: BorderRadius.circular(16),
             // 위치·번짐은 Figma Drop shadow(2, 2, 10) 그대로. 다크는 검은 그림자가 안 보여서 밝은색(흰색)으로 깔아요.
-            boxShadow: [BoxShadow(color: (t.isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.1)), blurRadius: 10, offset: const Offset(2, 2))],
+            boxShadow: [
+              BoxShadow(
+                color: (t.isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.1)),
+                blurRadius: 10,
+                offset: const Offset(2, 2),
+              ),
+            ],
           ),
           // 글자 크기·줄 높이·자간은 Figma typography(title4 18/24, body2 14/18, body1·title5 16/22).
           // Figma가 SUIT로 그려서 줄바꿈까지 맞추려면 이 카드 글자만 SUIT를 써요.
           child: DefaultTextStyle.merge(
             style: const TextStyle(fontFamily: 'SUIT'),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              SizedBox(
-                height: 48,
-                child: Row(children: [
-                  Expanded(
-                    child: Text("We're running late,\nbut that's on brand",
-                        style: TextStyle(fontSize: 18, height: 24 / 18, fontWeight: FontWeight.w700, letterSpacing: -0.36, color: t.textPrimary)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  height: 48,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          "We're running late,\nbut that's on brand",
+                          style: TextStyle(fontSize: 18, height: 24 / 18, fontWeight: FontWeight.w700, letterSpacing: -0.36, color: t.textPrimary),
+                        ),
+                      ),
+                      SizedBox(
+                        width: 38,
+                        height: 38,
+                        child: Center(child: Icon(Icons.star_rounded, color: t.brand, size: 21)),
+                      ),
+                    ],
                   ),
-                  SizedBox(width: 38, height: 38, child: Center(child: Icon(Icons.star_rounded, color: t.brand, size: 21))),
-                ]),
-              ),
-              const SizedBox(height: 8),
-              Text(tr('늦었지만, 원래 우리 스타일이잖아'),
-                  style: TextStyle(fontSize: 14, height: 18 / 14, letterSpacing: -0.21, color: t.textSecondary)),
-              Padding(padding: const EdgeInsets.symmetric(vertical: 20), child: Divider(height: 1, thickness: 1, color: t.stroke)),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                decoration: BoxDecoration(color: t.marker, borderRadius: BorderRadius.circular(4)),
-                child: Text('on brand',
-                    style: TextStyle(fontSize: 16, height: 22 / 16, fontWeight: FontWeight.w700, letterSpacing: -0.24, color: t.brandInk)),
-              ),
-              const SizedBox(height: 8),
-              Text(tr("'딱 나답다'는 뜻이에요. 나다운 행동을 가볍게 말할 때 써요."),
-                  style: TextStyle(fontSize: 16, height: 22 / 16, letterSpacing: -0.24, color: t.textSecondary)),
-            ]),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  tr('늦었지만, 원래 우리 스타일이잖아'),
+                  style: TextStyle(fontSize: 14, height: 18 / 14, letterSpacing: -0.21, color: t.textSecondary),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 20),
+                  child: Divider(height: 1, thickness: 1, color: t.stroke),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                  decoration: BoxDecoration(color: t.marker, borderRadius: BorderRadius.circular(4)),
+                  child: Text(
+                    'on brand',
+                    style: TextStyle(fontSize: 16, height: 22 / 16, fontWeight: FontWeight.w700, letterSpacing: -0.24, color: t.brandInk),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  tr("'딱 나답다'는 뜻이에요. 나다운 행동을 가볍게 말할 때 써요."),
+                  style: TextStyle(fontSize: 16, height: 22 / 16, letterSpacing: -0.24, color: t.textSecondary),
+                ),
+              ],
+            ),
           ),
         ),
       ],
@@ -358,25 +445,34 @@ class OnboardingKeyGuide extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.theme;
     Widget step(int n, String title, String sub) => Padding(
-          padding: const EdgeInsets.only(bottom: 20),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Container(
-              width: 20,
-              height: 20,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(color: t.surface, shape: BoxShape.circle),
-              child: Text('$n', style: TextStyle(fontSize: 11, color: t.textSecondary)),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(title, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: t.textPrimary)),
+      padding: const EdgeInsets.only(bottom: 20),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 20,
+            height: 20,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: t.surface, shape: BoxShape.circle),
+            child: Text('$n', style: TextStyle(fontSize: 11, color: t.textSecondary)),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: t.textPrimary),
+                ),
                 const SizedBox(height: 4),
                 Text(sub, style: TextStyle(fontSize: 12, color: t.textTertiary)),
-              ]),
+              ],
             ),
-          ]),
-        );
+          ),
+        ],
+      ),
+    );
     return _Step(
       title: tr('API 키를\n복사해 주세요'),
       solidFooter: true,
@@ -394,12 +490,17 @@ class OnboardingKeyGuide extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(color: t.surface, borderRadius: BorderRadius.circular(10)),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(tr('무료로 쓸 수 있나요?'), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: t.textPrimary)),
-            const SizedBox(height: 6),
-            Text(tr('결제 정보를 등록하지 않으면 요금이 나가지 않아요.\n하루 사용량은 Google 정책에 따라 달라질 수 있어요.'),
-                style: TextStyle(fontSize: 12, height: 1.5, color: t.textSecondary)),
-          ]),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                tr('무료로 쓸 수 있나요?'),
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: t.textPrimary),
+              ),
+              const SizedBox(height: 6),
+              Text(tr('결제 정보를 등록하지 않으면 요금이 나가지 않아요.\n하루 사용량은 Google 정책에 따라 달라질 수 있어요.'), style: TextStyle(fontSize: 12, height: 1.5, color: t.textSecondary)),
+            ],
+          ),
         ),
         // 스크롤 끝에서 박스가 하단 버튼에 붙지 않도록 64px 여백.
         const SizedBox(height: 64),
@@ -500,8 +601,14 @@ class _OnboardingKeyEntryState extends State<OnboardingKeyEntry> {
             hintStyle: TextStyle(color: t.textTertiary),
             isDense: true,
             contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: error == null ? t.stroke : red)),
-            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: error == null ? t.textSecondary : red)),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: BorderSide(color: error == null ? t.stroke : red),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: BorderSide(color: error == null ? t.textSecondary : red),
+            ),
             suffixIcon: _key.text.isEmpty
                 ? IconButton(
                     tooltip: tr('붙여넣기'),
@@ -514,13 +621,14 @@ class _OnboardingKeyEntryState extends State<OnboardingKeyEntry> {
                 : null,
           ),
         ),
-        if (error != null) ...[
-          const SizedBox(height: 6),
-          Text(error, style: const TextStyle(fontSize: 12, color: red)),
-        ],
+        if (error != null) ...[const SizedBox(height: 6), Text(error, style: const TextStyle(fontSize: 12, color: red))],
         const SizedBox(height: 16),
         const CloudNotice(),
-        if (_checking) const Padding(padding: EdgeInsets.only(top: 20), child: Center(child: CircularProgressIndicator())),
+        if (_checking)
+          const Padding(
+            padding: EdgeInsets.only(top: 20),
+            child: Center(child: CircularProgressIndicator()),
+          ),
       ],
       primary: PrimaryButton(tr('API 키 연결하기'), onPressed: _key.text.trim().isEmpty || _checking ? null : _connect),
     );
@@ -541,18 +649,28 @@ class OnboardingConnected extends StatelessWidget {
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const Spacer(flex: 3),
-            Center(child: Image.asset('assets/brand/vinylo_logo.png', width: 64, height: 64)),
-            const SizedBox(height: 24),
-            Text(tr('Vinylo에 AI를 연결했어요'), textAlign: TextAlign.center, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: t.textPrimary)),
-            const SizedBox(height: 10),
-            Text(tr('이제 좋아하는 노래를 추가하고\n노래 가사와 함께 공부해요'),
-                textAlign: TextAlign.center, style: TextStyle(fontSize: 14, height: 1.5, color: t.textSecondary)),
-            const Spacer(flex: 4),
-            PrimaryButton(tr('Vinylo 시작하기'), onPressed: onStart),
-            const SizedBox(height: 16),
-          ]),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Spacer(flex: 3),
+              Center(child: Image.asset('assets/brand/vinylo_logo.png', width: 64, height: 64)),
+              const SizedBox(height: 24),
+              Text(
+                tr('Vinylo에 AI를 연결했어요'),
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: t.textPrimary),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                tr('이제 좋아하는 노래를 추가하고\n노래 가사와 함께 공부해요'),
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 14, height: 1.5, color: t.textSecondary),
+              ),
+              const Spacer(flex: 4),
+              PrimaryButton(tr('Vinylo 시작하기'), onPressed: onStart),
+              const SizedBox(height: 16),
+            ],
+          ),
         ),
       ),
     );
