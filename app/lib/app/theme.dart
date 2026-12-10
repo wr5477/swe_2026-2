@@ -122,8 +122,9 @@ class AppTheme {
   /// Screenshot tests load a real font under this family; null in the app (platform font).
   static String? fontFamilyOverride;
 
-  /// The record colour: black in both light and dark mode (QA #107).
-  Color get vinyl => const Color(0xFF1A1C20);
+  /// The record colour: black in both modes (QA #107). Pure black in dark mode, as the light
+  /// mode's ink black sits next to the dark background and the record looked grey there.
+  Color get vinyl => isDark ? const Color(0xFF000000) : const Color(0xFF1A1C20);
 
   ThemeData get material {
     final scheme = (isDark ? const ColorScheme.dark() : const ColorScheme.light()).copyWith(

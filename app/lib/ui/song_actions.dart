@@ -76,8 +76,20 @@ class _EditSongViewState extends State<EditSongView> {
     final hit = _pickedFor == _names ? _picked : null;
     if (hit == null) {
       final query = [_title.text.trim(), _artist.text.trim()].where((x) => x.isNotEmpty).join(' ');
-      final picked = await SearchView.pickLyrics(context, query);
-      if (!mounted || picked == null) return;
+      final pick = await SearchView.pickLyrics(context, query);
+      if (!mounted || pick == null) return;
+      final taken = pick.lyrics;
+      if (taken != null) {
+        // "직접 검색하기": the lyrics were taken on a web page; the link searches again next time.
+        setState(() {
+          _picked = null;
+          _pickedFor = null;
+          _searchedFor = _names;
+          _lyrics.text = taken;
+        });
+        return;
+      }
+      final picked = pick.hit!;
       setState(() {
         _picked = picked;
         _pickedFor = _names;

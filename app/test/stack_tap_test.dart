@@ -41,6 +41,8 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(m.libraryPath.single, isA<PlayerRoute>());
     expect((m.libraryPath.single as PlayerRoute).songID, front.id);
+    // Let a banner the player raised close (7 s since QA #111), so no timer is left pending.
+    await tester.pump(AppModel.bannerDuration);
     await tester.pumpWidget(const SizedBox());
   });
 }

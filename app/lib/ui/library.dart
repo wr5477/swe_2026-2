@@ -302,7 +302,7 @@ class SleeveWithDisc extends StatelessWidget {
           height: disc,
           child: Container(
             decoration: BoxDecoration(shape: BoxShape.circle, border: song.isConquered ? Border.all(color: t.gold, width: 2) : null),
-            child: VinylRecord(labelColor: song.isConquered ? t.gold : t.brand, grooves: 3, filled: true),
+            child: RealisticVinyl(label: song.isConquered ? t.gold : t.brand),
           ),
         ),
         AlbumPlate(

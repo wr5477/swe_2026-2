@@ -126,6 +126,109 @@ class _VinylPainter extends CustomPainter {
       old.fill != fill || old.groove != groove || old.label != label || old.grooves != grooves;
 }
 
+/// The record peeking out of a home card's sleeve, drawn like a photographed LP (QA #107): no
+/// light lines, only blacks of a few depths — smooth dead wax around the label with a raised lip,
+/// wide groove bands parted by darker gaps between tracks, a faint rim catching the light — and a
+/// soft shadow under the disc.
+class RealisticVinyl extends StatelessWidget {
+  final Color label;
+  const RealisticVinyl({super.key, required this.label});
+
+  @override
+  Widget build(BuildContext context) =>
+      AspectRatio(aspectRatio: 1, child: CustomPaint(painter: _RealisticVinylPainter(label: label)));
+}
+
+class _RealisticVinylPainter extends CustomPainter {
+  final Color label;
+  _RealisticVinylPainter({required this.label});
+
+  // Radius fractions → colour. Repeated stops make hard edges; neighbouring ones fade.
+  static const _wax = Color(0xFF050505); // dead wax, the deepest black
+  static const _lip = Color(0xFF242424); // raised ring at the dead wax's edge
+  static const _dark = Color(0xFF0D0D0D); // groove band edges
+  static const _light = Color(0xFF1E1E1E); // groove band middles, where the grooves catch light
+  static const _gap = Color(0xFF030303); // smooth gap between two tracks
+  static const _edge = Color(0xFF2E2E2E); // the gap's outer edge catching the light
+  static const _rim = Color(0xFF2A2A2A);
+
+  /// Groove bands (radius fractions); between two, a gap of [_gapWidth] then its lit edge.
+  static const _bands = [(0.495, 0.625), (0.640, 0.755), (0.770, 0.870), (0.885, 0.985)];
+  static const _gapWidth = 0.011;
+
+  static final (List<Color>, List<double>) _gradient = () {
+    final colors = <Color>[_wax, _wax, _lip, _lip, _wax, _wax];
+    final stops = <double>[0.0, 0.455, 0.455, 0.466, 0.466, _bands.first.$1 - 0.005];
+    for (var i = 0; i < _bands.length; i++) {
+      final (from, to) = _bands[i];
+      if (i > 0) {
+        // Gap, then a thin lit edge where the next band starts.
+        colors.addAll([_gap, _gap, _edge]);
+        stops.addAll([from - _gapWidth - 0.004, from - 0.004, from]);
+      }
+      colors.addAll([_dark, _light, _light, _dark]);
+      stops.addAll([from + 0.004, from + (to - from) * 0.35, from + (to - from) * 0.6, to - 0.004]);
+    }
+    colors.addAll([_rim, _rim]);
+    stops.addAll([0.99, 1.0]);
+    return (colors, stops);
+  }();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final r = min(size.width, size.height) / 2;
+    final disc = Rect.fromCircle(center: c, radius: r);
+
+    canvas.drawCircle(
+      c + Offset(0, r * 0.03),
+      r,
+      Paint()
+        ..color = const Color(0x55000000)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, r * 0.05),
+    );
+    final (colors, stops) = _gradient;
+    canvas.drawCircle(c, r, Paint()..shader = RadialGradient(colors: colors, stops: stops).createShader(disc));
+
+    // Fine grooves: dense dark rings, felt as texture rather than seen as lines.
+    final groove = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.6
+      ..color = const Color(0x55000000);
+    final step = max(1.4, r * 0.012);
+    for (final (from, to) in _bands) {
+      for (var g = r * from + step / 2; g < r * to; g += step) {
+        canvas.drawCircle(c, g, groove);
+      }
+    }
+
+    // Light on the grooves only (not the dead wax): a soft wedge at the upper right — the side a
+    // home card shows — and a fainter one opposite. The first highlight is at 0.08 of the sweep
+    // (~29°); the rotation moves it to -35°.
+    final grooves = Path()
+      ..fillType = PathFillType.evenOdd
+      ..addOval(Rect.fromCircle(center: c, radius: r * 0.99))
+      ..addOval(Rect.fromCircle(center: c, radius: r * _bands.first.$1));
+    canvas.drawPath(
+      grooves,
+      Paint()
+        ..shader = const SweepGradient(
+          colors: [
+            Color(0x00FFFFFF), Color(0x26FFFFFF), Color(0x00FFFFFF), //
+            Color(0x00FFFFFF), Color(0x12FFFFFF), Color(0x00FFFFFF), Color(0x00FFFFFF),
+          ],
+          stops: [0.0, 0.08, 0.16, 0.5, 0.58, 0.66, 1.0],
+          transform: GradientRotation(-64 * pi / 180),
+        ).createShader(disc),
+    );
+
+    canvas.drawCircle(c, r * 0.36, Paint()..color = label);
+  }
+
+  @override
+  bool shouldRepaint(_RealisticVinylPainter old) => old.label != label;
+}
+
 /// Spinning record for FG-04. Respects reduced motion (SIR-2).
 class SpinningRecord extends StatefulWidget {
   const SpinningRecord({super.key});

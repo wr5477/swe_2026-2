@@ -94,7 +94,7 @@ class _TranslatingRecordState extends State<TranslatingRecord> with SingleTicker
           scale: 1 + 0.06 * _bounce.clamp(-1.0, 1.5),
           progress: _shownProgress,
           ripples: List.of(_ripples),
-          vinyl: t.isDark ? const Color(0xFF0E0F12) : const Color(0xFF1A1C20),
+          vinyl: t.vinyl,
           track: t.stroke,
           brand: t.brand,
           label: Color.lerp(t.surfaceRaised, t.brand, (0.25 + 0.75 * _shownProgress).clamp(0.0, 1.0))!,

@@ -14,6 +14,7 @@ import '../core/song_search.dart';
 import 'components.dart';
 import 'covers.dart';
 import 'library.dart';
+import 'lyrics_browser.dart';
 import 'spotify_library.dart';
 
 /// FG-02 Song search. Results follow iTunes' order (the well-known recording first); songs with a
@@ -23,17 +24,27 @@ import 'spotify_library.dart';
 /// [pick]: opened from the song edit screen (QA #106), titled "가사 찾기". Picking a result pops
 /// this screen with the [SongHit] instead of opening the add screen; the add-only parts (playlist
 /// tab, "직접 입력하기", the "추가됨" check) are left out, as the song being edited is in the collection.
+/// In their place "직접 검색하기" opens the in-app browser on a Google search for what is in the
+/// search bar; lyrics taken there pop this screen with them (QA #106, 2nd round).
 class SearchView extends StatefulWidget {
   final String initialQuery;
   final TrackKey? hint;
   final bool pick;
   const SearchView({super.key, required this.initialQuery, this.hint, this.pick = false});
 
-  /// Opens the search in [pick] mode over everything; the result the user picked, or null.
-  static Future<SongHit?> pickLyrics(BuildContext context, String query) => Navigator.of(context, rootNavigator: true)
-      .push<SongHit>(MaterialPageRoute(builder: (_) => SearchView(initialQuery: query, pick: true)));
+  /// Opens the search in [pick] mode over everything; what the user picked, or null.
+  static Future<LyricsPick?> pickLyrics(BuildContext context, String query) => Navigator.of(context, rootNavigator: true)
+      .push<LyricsPick>(MaterialPageRoute(builder: (_) => SearchView(initialQuery: query, pick: true)));
   @override
   State<SearchView> createState() => _SearchViewState();
+}
+
+/// What "가사 찾기" hands back: a result picked from the list, or the lyrics taken in the web search.
+class LyricsPick {
+  final SongHit? hit;
+  final String? lyrics;
+  const LyricsPick.hit(SongHit this.hit) : lyrics = null;
+  const LyricsPick.lyrics(String this.lyrics) : hit = null;
 }
 
 enum _SearchTab { search, spotify }
@@ -109,7 +120,7 @@ class _SearchViewState extends State<SearchView> {
   void _select(SongHit h) {
     if (widget.pick) {
       FocusScope.of(context).unfocus();
-      Navigator.pop(context, h);
+      Navigator.pop(context, LyricsPick.hit(h));
       return;
     }
     final model = context.readModel;
@@ -129,6 +140,15 @@ class _SearchViewState extends State<SearchView> {
     final hint = _hintForQuery;
     FocusScope.of(context).unfocus();
     context.readModel.push(AddRoute(hint == null ? AddSongDraft() : AddSongDraft.forTrack(hint)));
+  }
+
+  /// "직접 검색하기" ([SearchView.pick]): Google in the in-app browser for the search bar's text;
+  /// lyrics taken there go back to the edit screen. Leaving the browser empty-handed stays here.
+  Future<void> _webSearch() async {
+    FocusScope.of(context).unfocus();
+    final lyrics = await openLyricsBrowser(context, title: _query.text);
+    if (!mounted || lyrics == null || lyrics.trim().isEmpty) return;
+    Navigator.pop(context, LyricsPick.lyrics(lyrics.trim()));
   }
 
   void _setQuery(String q) {
@@ -201,30 +221,26 @@ class _SearchViewState extends State<SearchView> {
               ),
             ),
             Expanded(child: _content()),
-            if (!widget.pick) ...[
-              Divider(
-                height: 1,
-                thickness: 1,
-                color: t.stroke.withValues(alpha: 0.6),
+            Divider(
+              height: 1,
+              thickness: 1,
+              color: t.stroke.withValues(alpha: 0.6),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+              child: Column(
+                children: [
+                  Text(
+                    widget.pick ? tr('원하는 가사가 없다면, 직접 검색할 수 있어요.') : tr('원하는 노래가 없다면, 직접 추가할 수 있어요.'),
+                    style: TextStyle(fontSize: 13, color: t.textTertiary),
+                  ),
+                  const SizedBox(height: 10),
+                  widget.pick
+                      ? SecondaryButton(tr('직접 검색하기'), icon: Icons.travel_explore, onPressed: _webSearch)
+                      : SecondaryButton(tr('직접 입력하기'), icon: Icons.edit_outlined, onPressed: _manual),
+                ],
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-                child: Column(
-                  children: [
-                    Text(
-                      tr('원하는 노래가 없다면, 직접 추가할 수 있어요.'),
-                      style: TextStyle(fontSize: 13, color: t.textTertiary),
-                    ),
-                    const SizedBox(height: 10),
-                    SecondaryButton(
-                      tr('직접 입력하기'),
-                      icon: Icons.edit_outlined,
-                      onPressed: _manual,
-                    ),
-                  ],
-                ),
-              ),
-            ],
+            ),
           ],
         ),
       ),

@@ -112,14 +112,14 @@ void main() {
       expect(model.tapSyncedByUser(song), isFalse);
     });
 
-    testWidgets('a banner without a button closes after 3 s, counted from the newest (QA #110)', (tester) async {
+    testWidgets('a banner without a button closes after 7 s, counted from the newest (QA #110, #111)', (tester) async {
       model.showBanner(AppBanner('first'));
-      await tester.pump(const Duration(seconds: 2));
+      await tester.pump(const Duration(seconds: 4));
       final second = AppBanner('second');
       model.showBanner(second);
-      await tester.pump(const Duration(seconds: 2));
+      await tester.pump(const Duration(seconds: 4)); // 8 s after the first, 4 s after the second
       expect(model.banner, same(second));
-      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 3));
       expect(model.banner, isNull);
       final withButton = AppBanner('connect', actionTitle: '연결하기');
       model.showBanner(withButton);
