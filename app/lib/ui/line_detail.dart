@@ -7,7 +7,7 @@ import '../app/platform_services.dart';
 import '../app/theme.dart';
 import '../core/llm.dart';
 import '../core/models.dart';
-import 'components.dart';
+import 'explain_loader.dart';
 import 'player_controls.dart';
 import 'song_actions.dart';
 
@@ -109,10 +109,11 @@ class _LineDetailViewState extends State<LineDetailView> {
     return Column(children: [
       Expanded(
         child: CustomScrollView(controller: widget.scroll, slivers: [
-      // Header: grab handle, line, translation and the save star (Figma p-sh-head).
-      SliverToBoxAdapter(
+      // Header: grab handle, line, translation and the save star (Figma p-sh-head). Pinned, so
+      // the line stays in sight over the explanation and its loader (QA #50).
+      PinnedHeaderSliver(
         child: Container(
-          decoration: BoxDecoration(border: Border(bottom: BorderSide(color: t.stroke))),
+          decoration: BoxDecoration(color: t.background, border: Border(bottom: BorderSide(color: t.stroke))),
           padding: const EdgeInsets.fromLTRB(20, 0, 10, 20),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Center(
@@ -190,12 +191,13 @@ class _LineDetailViewState extends State<LineDetailView> {
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
                 icon: const Icon(Icons.replay_rounded, size: 18),
-                label: Text(tr('이 줄 다시 듣기'), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                label: Text(tr('이 줄 다시 듣기'),
+                    maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
               ),
             ),
             const SizedBox(width: 10),
-            // Explain again with the current engine, past the cache (QA #50). Saving the line
-            // stays on the star in the header.
+            // A new explanation with the current engine, past the cache (QA #50); the line's
+            // translation stays. Saving the line stays on the star in the header.
             Expanded(
               child: FilledButton.icon(
                 onPressed: isLoading
@@ -211,7 +213,8 @@ class _LineDetailViewState extends State<LineDetailView> {
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
                 icon: const Icon(Icons.refresh_rounded, size: 18),
-                label: Text(tr('다시 해석'), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                label: Text(tr('해설 다시 받기'),
+                    maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
               ),
             ),
           ]),
@@ -222,11 +225,11 @@ class _LineDetailViewState extends State<LineDetailView> {
 
   Widget _content(AppModel model) {
     final t = context.theme;
-    final children = <Widget>[];
+    final Widget main;
     if (explanation case final e?) {
-      children.add(_explanationBody(e));
+      main = KeyedSubtree(key: ValueKey(e), child: _explanationBody(e));
     } else if (error case final err?) {
-      children.addAll([
+      main = Column(key: const ValueKey('error'), crossAxisAlignment: CrossAxisAlignment.start, children: [
         _section(tr('세부 설명'), Text(err.kind == LLMErrorKind.refused ? tr('현재 엔진에서는 이 해설을 제공할 수 없어요.') : tr('해설을 불러오지 못했어요 — {0}', [err.userMessage]), style: _body(t))),
         Wrap(spacing: 8, children: [
           TextButton(onPressed: () => _load(), child: Text(tr('다시 시도'), style: TextStyle(color: t.textPrimary, fontWeight: FontWeight.w600))),
@@ -238,8 +241,16 @@ class _LineDetailViewState extends State<LineDetailView> {
         ]),
       ]);
     } else {
-      children.add(_loading(t));
+      main = _loading();
     }
+    // The loader fades out as the explanation fades in, both from the top of the area.
+    final children = <Widget>[
+      AnimatedSwitcher(
+        duration: const Duration(milliseconds: 200),
+        layoutBuilder: (current, previous) => Stack(alignment: Alignment.topCenter, children: [...previous, ?current]),
+        child: main,
+      ),
+    ];
 
     final cloud = _availableCloudEngine;
     if (model.settings.engine == EngineKind.onDevice && explanation != null && cloud != null) {
@@ -268,19 +279,14 @@ class _LineDetailViewState extends State<LineDetailView> {
     );
   }
 
-  /// While the AI writes the explanation: a spinning record in the explanation area (QA #50).
-  Widget _loading(AppTheme t) => Semantics(
-        label: tr('해설을 불러오는 중'),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 24),
-          child: Center(
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              const SizedBox(width: 72, height: 72, child: SpinningRecord()),
-              const SizedBox(height: 14),
-              Text(tr('해설 만드는 중'), style: TextStyle(fontSize: 13, color: t.textSecondary)),
-            ]),
-          ),
-        ),
+  /// While the AI writes the explanation: the loader in the explanation area only, at its top so
+  /// the phrase shows at the sheet's first height, and about as tall as a short explanation so
+  /// little moves when it arrives (QA #50).
+  Widget _loading() => const SizedBox(
+        key: ValueKey('loading'),
+        width: double.infinity,
+        height: 240,
+        child: Align(alignment: Alignment.topCenter, child: ExplainLoader()),
       );
 
   Widget _explanationBody(Explanation e) {
