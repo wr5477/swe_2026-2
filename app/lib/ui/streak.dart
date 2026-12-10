@@ -8,7 +8,7 @@ import 'calendar.dart';
 import 'coin_sheet.dart';
 
 // The study streak (QA #108): the flame on the home's top bar, and its page (after Duolingo's):
-// the flame and the days, today's state, the calendar and the goal. The goal is chosen in
+// the flame and the days, today's state, the goal and the calendar. The goal is chosen in
 // onboarding and cannot be changed here.
 
 /// The streak's text and bar color, from the flame (design F4, saturation -10%: outer #BC3222,
@@ -24,15 +24,25 @@ class StreakFlameIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final img = Image.asset('assets/icons/streak_flame.png', width: size, height: size, excludeFromSemantics: true);
+    // contain: Image's default (scaleDown) never draws past the asset's 64 logical px.
+    final img = Image.asset(
+      'assets/icons/streak_flame.png',
+      width: size,
+      height: size,
+      fit: BoxFit.contain,
+      filterQuality: FilterQuality.medium,
+      excludeFromSemantics: true,
+    );
     if (active) return img;
+    // Grey, squeezed toward mid-grey so the dark outer flame still shows on a dark background
+    // (plain greyscale left only the inner flame visible).
     return Opacity(
-      opacity: 0.35,
+      opacity: 0.55,
       child: ColorFiltered(
         colorFilter: const ColorFilter.matrix([
-          0.2126, 0.7152, 0.0722, 0, 0, //
-          0.2126, 0.7152, 0.0722, 0, 0,
-          0.2126, 0.7152, 0.0722, 0, 0,
+          0.1063, 0.3576, 0.0361, 0, 100, //
+          0.1063, 0.3576, 0.0361, 0, 100,
+          0.1063, 0.3576, 0.0361, 0, 100,
           0, 0, 0, 1, 0,
         ]),
         child: img,
@@ -130,19 +140,40 @@ class StreakView extends StatelessWidget {
                   ],
                 ),
               ),
-              StreakFlameIcon(size: 132, active: today),
+              // The flame on a soft oval shadow (after Duolingo's): warm when today counts.
+              SizedBox(
+                width: 140,
+                height: 152,
+                child: Stack(
+                  alignment: Alignment.bottomCenter,
+                  children: [
+                    Positioned(
+                      bottom: 0,
+                      child: Container(
+                        width: 96,
+                        height: 28,
+                        decoration: BoxDecoration(
+                          color: today ? const Color(0xFFF2C14E).withValues(alpha: 0.28) : t.textTertiary.withValues(alpha: 0.18),
+                          borderRadius: const BorderRadius.all(Radius.elliptical(48, 14)),
+                        ),
+                      ),
+                    ),
+                    Positioned(top: 0, child: StreakFlameIcon(size: 140, active: today)),
+                  ],
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 24),
           _TodayCard(days: days, today: today),
           const SizedBox(height: 28),
-          _heading(t, tr('학습한 날')),
-          const SizedBox(height: 10),
-          CollectionCalendar(studyDays: model.studyDays),
-          const SizedBox(height: 28),
           _heading(t, tr('연속 학습 목표')),
           const SizedBox(height: 10),
           const _GoalCard(),
+          const SizedBox(height: 28),
+          _heading(t, tr('학습한 날')),
+          const SizedBox(height: 10),
+          CollectionCalendar(studyDays: model.studyDays),
         ],
       ),
     );
