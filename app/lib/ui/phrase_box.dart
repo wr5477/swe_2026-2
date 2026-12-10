@@ -42,7 +42,7 @@ class _PhraseBoxViewState extends State<PhraseBoxView> {
     final phrases = _sorted(model);
     return Scaffold(
       appBar: AppBar(title: Text(tr('문장 저장함'))),
-      body: ListView(padding: const EdgeInsets.fromLTRB(20, 20, 20, 20), children: [
+      body: ListView(padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + MediaQuery.paddingOf(context).bottom), children: [
         _statsCard(model),
         const SizedBox(height: 16),
         Row(children: [_chip(tr('최신순'), _Sort.newest), const SizedBox(width: 8), _chip(tr('곡별'), _Sort.bySong)]),

@@ -188,6 +188,10 @@ class AppSettings {
   /// Stack trial: the settled front album slides out to the right.
   bool stackLift = true;
 
+  /// Tab bar trial (QA #78): the quiz tab as a plain LP mark (ink on the bar, like Apple Music's
+  /// icons) instead of the app icon.
+  bool quizLpIcon = false;
+
   /// The music app the user mostly listens with ([MusicService.id]); null until chosen.
   String? musicService;
 
@@ -220,6 +224,7 @@ class AppSettings {
         'stackInfo': stackInfo.name,
         'stackLyric': stackLyric.name,
         'stackLift': stackLift,
+        'quizLpIcon': quizLpIcon,
         'musicService': musicService,
       };
 
@@ -254,6 +259,7 @@ class AppSettings {
     s.stackInfo = StackInfo.values.firstWhere((e) => e.name == j['stackInfo'], orElse: () => StackInfo.bottomRight);
     s.stackLyric = StackLyric.values.firstWhere((e) => e.name == j['stackLyric'], orElse: () => StackLyric.none);
     s.stackLift = j['stackLift'] as bool? ?? true;
+    s.quizLpIcon = j['quizLpIcon'] as bool? ?? false;
     s.musicService = MusicService.byId(j['musicService'] as String?)?.id;
     return s;
   }
@@ -270,8 +276,8 @@ enum StackInfo { bottomRight, topLeft }
 /// the middle at the bottom, or none.
 enum StackLyric { none, bottomRight, center }
 
-/// Bottom tabs (Notion "홈화면 하단 바"): library, quiz, saved phrases, my page.
-enum AppTab { library, quiz, phrases, my }
+/// Bottom tabs (QA #78): home, saved phrases, quiz (the middle one), gallery, my page.
+enum AppTab { library, phrases, quiz, gallery, my }
 
 class AppBanner {
   final String message;
@@ -561,6 +567,8 @@ class AppModel extends ChangeNotifier {
         selectedTab = AppTab.quiz;
       case 'saved':
         selectedTab = AppTab.phrases;
+      case 'gallery':
+        selectedTab = AppTab.gallery;
       case 'my':
         selectedTab = AppTab.my;
       default:
@@ -1330,6 +1338,7 @@ class AppModel extends ChangeNotifier {
       AppTab.library => 'home',
       AppTab.quiz => 'quiz_tab',
       AppTab.phrases => 'saved_tab',
+      AppTab.gallery => 'gallery_tab',
       AppTab.my => 'my_page',
     };
   }

@@ -9,8 +9,8 @@ import 'app/theme.dart';
 import 'ui/add_song.dart';
 import 'ui/cover_select.dart';
 import 'ui/components.dart';
+import 'ui/gallery.dart';
 import 'ui/library.dart';
-import 'ui/mini_player.dart';
 import 'ui/onboarding.dart';
 import 'ui/phrase_box.dart';
 import 'ui/player.dart';
@@ -19,6 +19,7 @@ import 'ui/saved.dart';
 import 'ui/search.dart';
 import 'ui/settings.dart';
 import 'ui/spotify_library.dart';
+import 'ui/tab_bar.dart';
 import 'ui/translating.dart';
 
 Future<void> main() async {
@@ -109,10 +110,12 @@ class _MainTabViewState extends State<MainTabView> with SingleTickerProviderStat
   @override
   Widget build(BuildContext context) {
     final model = context.model;
-    final t = context.theme;
     final onLibrary = model.selectedTab == AppTab.library;
     // The library's screens carry their own tab bar (see _withTabBar); this one serves the other tabs.
-    Widget tabBar() => _tabBar(model, t, model.nowPlaying != null && model.showsMiniPlayer);
+    Widget tabBar() => FloatingTabBar(
+      showMini: model.nowPlaying != null && model.showsMiniPlayer,
+      onTabChanged: () => _fade.forward(from: 0),
+    );
     Widget faded(Widget child) => FadeTransition(
       opacity: CurvedAnimation(parent: _fade, curve: Curves.easeOut),
       child: child,
@@ -152,8 +155,9 @@ class _MainTabViewState extends State<MainTabView> with SingleTickerProviderStat
                     }
                   },
                 ),
-                faded(const QuizHomeView()),
                 faded(const PhraseBoxView()),
+                faded(const QuizHomeView()),
+                faded(const GalleryView()),
                 faded(const SettingsView(asTab: true)),
               ],
             ),
@@ -185,6 +189,8 @@ class _MainTabViewState extends State<MainTabView> with SingleTickerProviderStat
               ),
           ],
         ),
+        // The bar floats over the screens, which scroll behind it (QA #78).
+        extendBody: true,
         bottomNavigationBar: onLibrary ? null : tabBar(),
       ),
     );
@@ -214,79 +220,8 @@ class _MainTabViewState extends State<MainTabView> with SingleTickerProviderStat
   /// A library screen with the tab bar as part of it: the bar slides away with the screen, so the
   /// screen keeps its height while the player opens over it. Its own messenger keeps snack bars above the bar.
   Widget _withTabBar(Widget child, Widget bar) => ScaffoldMessenger(
-    child: Scaffold(body: child, bottomNavigationBar: bar),
+    child: Scaffold(extendBody: true, body: child, bottomNavigationBar: bar),
   );
-
-  /// The tab bar, with the mini player docked on top of it as one full-width box.
-  Widget _tabBar(AppModel model, AppTheme t, bool showMini) {
-    Widget tab(AppTab tab, IconData icon, IconData selectedIcon, String label, String caption) {
-      final on = model.selectedTab == tab;
-      return Expanded(
-        child: Semantics(
-          label: label,
-          selected: on,
-          button: true,
-          excludeSemantics: true,
-          // No splash on the tab bar: the icon and label change is the feedback.
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () {
-              // Tapping Home again returns the library to its root.
-              if (on && tab == AppTab.library) model.setPath([]);
-              if (!on) {
-                HapticFeedback.selectionClick();
-                _fade.forward(from: 0);
-              }
-              model.selectTab(tab);
-            },
-            child: SizedBox(
-              height: 58,
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(on ? selectedIcon : icon, size: 24, color: on ? t.textPrimary : t.textTertiary),
-                  const SizedBox(height: 2),
-                  // The spoken label above can be longer; this one is the short visible caption.
-                  Text(
-                    caption,
-                    maxLines: 1,
-                    style: TextStyle(
-                      fontSize: 10,
-                      height: 1.2,
-                      fontWeight: on ? FontWeight.w700 : FontWeight.w500,
-                      letterSpacing: -0.1,
-                      color: on ? t.textPrimary : t.textTertiary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Material(
-      color: t.surface,
-      child: SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (showMini) ...[const MiniPlayer(), Divider(height: 1, thickness: 1, color: t.stroke.withValues(alpha: 0.6))],
-            Row(
-              children: [
-                tab(AppTab.library, Icons.home_outlined, Icons.home_rounded, tr('라이브러리'), tr('홈')),
-                tab(AppTab.quiz, Icons.quiz_outlined, Icons.quiz_rounded, tr('퀴즈'), tr('퀴즈')),
-                tab(AppTab.phrases, Icons.star_outline_rounded, Icons.star_rounded, tr('문장 저장함'), tr('즐겨찾기')),
-                tab(AppTab.my, Icons.person_outline_rounded, Icons.person_rounded, tr('마이페이지'), tr('마이페이지')),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 
   ValueKey<String> _keyFor(Route r, int i) => ValueKey(
     '$i:${switch (r) {

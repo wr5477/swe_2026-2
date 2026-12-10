@@ -89,7 +89,13 @@ class _LibraryViewState extends State<LibraryView> {
                       LibraryLayout.carousel => _CarouselPage(key: const ValueKey('carousel'), songs: songs, initial: focus, onFocus: (i) => focus = i),
                       LibraryLayout.grid => _Grid(key: const ValueKey('grid'), songs: songs),
                       LibraryLayout.list => _List(key: const ValueKey('list'), songs: songs),
-                      LibraryLayout.stack => _StackView(key: const ValueKey('stack'), songs: songs),
+                      // Doesn't scroll, so it stops above the floating tab bar (QA #78) and its
+                      // names stay where they were.
+                      LibraryLayout.stack => Padding(
+                        key: const ValueKey('stack'),
+                        padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
+                        child: _StackView(songs: songs),
+                      ),
                     },
                   ),
           ),
@@ -327,7 +333,8 @@ TextStyle _titleStyle(AppTheme t) => TextStyle(fontSize: 16, height: 22 / 16, fo
 TextStyle _artistStyle(AppTheme t) => TextStyle(fontSize: 14, height: 18 / 14, letterSpacing: -0.21, color: t.textTertiary);
 
 // The mini player is docked above the tab bar, so content never needs extra room for it.
-double _bottomPad(AppModel model) => 24.0;
+/// Room under a list for the floating tab bar (QA #78): its height comes in as bottom padding.
+double _bottomPad(BuildContext context) => 24.0 + MediaQuery.paddingOf(context).bottom;
 
 // ─────────────── Carousel ───────────────
 
@@ -349,7 +356,7 @@ class _CarouselPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final model = context.model;
-    return ListView(padding: EdgeInsets.only(bottom: _bottomPad(model)), children: [
+    return ListView(padding: EdgeInsets.only(bottom: _bottomPad(context)), children: [
       SizedBox(height: 452, child: _Carousel(songs: songs, initial: initial, onFocus: onFocus)),
       const SpotifyShelf(),
       RecommendRow(title: tr('이런 노래는 어때요?'), entries: model.recommendations(after: songs.first)),
@@ -588,7 +595,7 @@ class _CarouselState extends State<_Carousel> with SingleTickerProviderStateMixi
 /// right to slide deeper. Tapping the front cover opens its lyrics, as in the other layouts.
 class _StackView extends StatefulWidget {
   final List<Song> songs;
-  const _StackView({super.key, required this.songs});
+  const _StackView({required this.songs});
   @override
   State<_StackView> createState() => _StackViewState();
 }
@@ -1071,7 +1078,7 @@ class _Grid extends StatelessWidget {
         const SliverToBoxAdapter(child: SpotifyShelf()),
         SliverToBoxAdapter(child: RecommendRow(title: tr('이런 노래는 어때요?'), entries: model.recommendations(after: songs.first))),
         const SliverToBoxAdapter(child: MoreShelves()),
-        SliverToBoxAdapter(child: SizedBox(height: _bottomPad(model))),
+        SliverToBoxAdapter(child: SizedBox(height: _bottomPad(context))),
       ]);
     });
   }
@@ -1087,7 +1094,7 @@ class _List extends StatelessWidget {
   Widget build(BuildContext context) {
     final model = context.model;
     final t = context.theme;
-    return ListView(padding: EdgeInsets.only(top: 8, bottom: _bottomPad(model)), children: [
+    return ListView(padding: EdgeInsets.only(top: 8, bottom: _bottomPad(context)), children: [
       for (final (i, song) in songs.indexed)
         Dismissible(
           key: ValueKey('row-${song.id}'),
@@ -1202,7 +1209,7 @@ class _EmptyHome extends StatelessWidget {
     final t = context.theme;
     final model = context.model;
     void search() => startAddSong(context);
-    return ListView(padding: EdgeInsets.only(top: 12, bottom: _bottomPad(model)), children: [
+    return ListView(padding: EdgeInsets.only(top: 12, bottom: _bottomPad(context)), children: [
       SizedBox(
         height: 250,
         child: LayoutBuilder(builder: (context, c) {

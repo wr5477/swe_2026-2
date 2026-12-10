@@ -24,7 +24,7 @@ class QuizHomeView extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: Text(tr('퀴즈'))),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+        padding: EdgeInsets.fromLTRB(20, 12, 20, 24 + MediaQuery.paddingOf(context).bottom),
         children: [
           Container(
             padding: const EdgeInsets.all(16),

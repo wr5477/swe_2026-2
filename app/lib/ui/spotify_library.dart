@@ -573,7 +573,7 @@ class _SpotifyTracksViewState extends State<SpotifyTracksView> {
           }
           final tracks = snap.data!;
           return ListView.builder(
-            padding: const EdgeInsets.only(bottom: 24),
+            padding: EdgeInsets.only(bottom: 24 + MediaQuery.paddingOf(context).bottom),
             itemCount: tracks.length + 1,
             itemBuilder: (_, i) {
               if (i == 0) return header;

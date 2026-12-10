@@ -12,8 +12,8 @@ import 'components.dart';
 import 'covers.dart';
 import 'music_app_dialog.dart';
 
-/// Mini player docked on top of the tab bar: one full-width box in the theme colours with a
-/// progress line in the accent colour along its top edge. Tap → player (or search when the track is
+/// Mini player floating above the tab bar in its own glass pill (QA #78; see tab_bar.dart), with a
+/// progress line in the accent colour along its bottom edge. Tap → player (or search when the track is
 /// not in the collection); the round button toggles play.
 class MiniPlayer extends StatefulWidget {
   const MiniPlayer({super.key});
@@ -45,18 +45,18 @@ class _MiniPlayerState extends State<MiniPlayer> {
     final p = duration > 0 ? (position / duration).clamp(0.0, 1.0) : 0.0;
 
     return SizedBox(
-      height: 64,
+      height: 60,
       child: Stack(children: [
-        // Progress along the top edge.
+        // Progress along the bottom edge, inside the pill's round ends.
         Positioned(
-          left: 0,
-          right: 0,
-          top: 0,
+          left: 24,
+          right: 24,
+          bottom: 0,
           height: 2,
           child: Align(alignment: Alignment.centerLeft, child: FractionallySizedBox(widthFactor: p, child: ColoredBox(color: t.brand))),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
+          padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
           child: Row(children: [
             Expanded(
               child: Semantics(
@@ -73,7 +73,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
                       width: 44,
                       height: 44,
                       child: ClipRRect(
-                        borderRadius: BorderRadius.circular(6),
+                        borderRadius: BorderRadius.circular(10),
                         child: song?.coverPath != null
                             ? CoverArt(path: song!.coverPath, radius: 0)
                             : (song != null ? GeneratedCover(seed: song.id, radius: 0) : Container(color: t.surfaceRaised, child: Icon(Icons.music_note_rounded, color: t.textTertiary))),
@@ -90,7 +90,8 @@ class _MiniPlayerState extends State<MiniPlayer> {
                         Text(song == null ? tr('{0} · 컬렉션에 없는 노래', [snap.track.artist]) : song.artist,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: 12, height: 16 / 12, letterSpacing: -0.18, color: t.textTertiary)),
+                            // Secondary, not tertiary: it sits on see-through glass (QA #78).
+                            style: TextStyle(fontSize: 12, height: 16 / 12, letterSpacing: -0.18, color: t.textSecondary)),
                       ]),
                     ),
                   ]),

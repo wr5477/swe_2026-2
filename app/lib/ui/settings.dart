@@ -70,7 +70,7 @@ class _SettingsViewState extends State<SettingsView> {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.only(bottom: 32),
+        padding: EdgeInsets.only(bottom: 32 + MediaQuery.paddingOf(context).bottom),
         children: [
           if (widget.asTab) ...[
             if (model.account case final a?) _ProfileHeader(account: a),
@@ -122,6 +122,8 @@ class _SettingsViewState extends State<SettingsView> {
             _choice<StackLyric>(t, tr('대표 가사'), s.stackLyric,
                 {StackLyric.none: tr('없음'), StackLyric.bottomRight: tr('오른쪽 아래'), StackLyric.center: tr('가운데')},
                 (v) => model.updateSettings((x) => x.stackLyric = v)),
+            _choice<bool>(t, tr('퀴즈 아이콘'), s.quizLpIcon, {false: tr('앱 아이콘'), true: 'LP'},
+                (v) => model.updateSettings((x) => x.quizLpIcon = v)),
           ]),
           _group('theme', tr('테마'), '${tr(s.themeBase.label)} · ${tr(s.accent.label)}', [
             ListTile(
