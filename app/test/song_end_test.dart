@@ -107,4 +107,30 @@ void main() {
     expect(m.readingOn(song.id), isTrue);
     expect(m.settings.libraryLayout, LibraryLayout.grid);
   });
+
+  // QA #115: with Vinylo in the background (closed, screen off) the music app repeats the song itself.
+  test('repeat on: the music app repeats the song while Vinylo is away, and stops when it is back', () async {
+    await setUpModel();
+    m.debugReport(at(20));
+    m.handleLifecycle(AppLifecycleState.paused);
+    expect(source.repeatOne, isNull, reason: 'repeat button off: the music app keeps its own setting');
+    m.handleLifecycle(AppLifecycleState.resumed);
+
+    m.updateSettings((s) => s.repeatSong = true);
+    m.debugReport(at(20, playing: false));
+    m.handleLifecycle(AppLifecycleState.paused);
+    expect(source.repeatOne, isNull, reason: 'paused: nothing to keep repeating');
+    m.handleLifecycle(AppLifecycleState.resumed);
+
+    m.debugReport(at(20, title: 'Other'));
+    m.handleLifecycle(AppLifecycleState.paused);
+    expect(source.repeatOne, isNull, reason: 'a song not in the collection');
+    m.handleLifecycle(AppLifecycleState.resumed);
+
+    m.debugReport(at(20));
+    m.handleLifecycle(AppLifecycleState.paused);
+    expect(source.repeatOne, isTrue);
+    m.handleLifecycle(AppLifecycleState.resumed);
+    expect(source.repeatOne, isFalse);
+  });
 }

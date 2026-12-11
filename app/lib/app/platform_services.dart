@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/catalog_match.dart';
 import '../core/llm.dart';
+import '../core/lyrics.dart' show TrackNormalizer;
 import '../core/models.dart';
 import '../core/playback.dart';
 import 'i18n.dart';
@@ -607,6 +608,13 @@ class SpotifyRemoteSource implements NowPlayingSource {
       _do('seek', {'positionMs': (position * 1000).round()});
 
   @override
+  Future<void> setRepeatOne(bool on) async {
+    try {
+      await SpotifyRemote.call('repeat', {'one': on});
+    } catch (_) {}
+  }
+
+  @override
   void dispose() {
     _sub?.cancel();
     _controller.close();
@@ -784,6 +792,9 @@ class MusicAppSource implements NowPlayingSource {
     try {
       final how = await MusicApp.call('playFromSearch', {
         'query': query,
+        // A song search (title + artist), so the app does not play an album of the same name.
+        'title': want?.title,
+        'artist': want == null ? null : TrackNormalizer.primaryArtist(want.artist),
         'package': package,
         'only': only,
       });
@@ -820,6 +831,9 @@ class MusicAppSource implements NowPlayingSource {
   @override
   Future<void> seek(double position) =>
       _do('seek', {'positionMs': (position * 1000).round()});
+
+  @override
+  Future<void> setRepeatOne(bool on) => _do('repeat', {'one': on});
 
   @override
   void dispose() {

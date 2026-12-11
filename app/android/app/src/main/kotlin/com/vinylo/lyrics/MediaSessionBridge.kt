@@ -69,7 +69,28 @@ class MediaSessionBridge(private val context: Context, messenger: BinaryMessenge
                     }
                     result.success(null)
                 }
-                "playFromSearch" -> playFromSearch(call.argument<String>("query") ?: "", call.argument<String>("package"), call.argument<Boolean>("only") == true, result)
+                // QA #115: the music app repeats the song itself. Media sessions have no repeat
+                // command of their own; AndroidX / Media3 sessions (Spotify, YouTube Music, …) take
+                // this custom action, others ignore it.
+                "repeat" -> {
+                    val c = current ?: return@setMethodCallHandler result.success(null)
+                    val mode = if (call.argument<Boolean>("one") == true) 1 else 0 // REPEAT_MODE_ONE / NONE
+                    try {
+                        c.transportControls.sendCustomAction(
+                            "android.support.v4.media.session.action.SET_REPEAT_MODE",
+                            Bundle().apply { putInt("android.support.v4.media.session.action.ARGUMENT_REPEAT_MODE", mode) },
+                        )
+                    } catch (_: Exception) {}
+                    result.success(null)
+                }
+                "playFromSearch" -> playFromSearch(
+                    call.argument<String>("query") ?: "",
+                    call.argument<String>("title"),
+                    call.argument<String>("artist"),
+                    call.argument<String>("package"),
+                    call.argument<Boolean>("only") == true,
+                    result,
+                )
                 "artwork" -> result.success(artwork(call.argument<String>("title")))
                 else -> result.notImplemented()
             }
@@ -216,19 +237,34 @@ class MediaSessionBridge(private val context: Context, messenger: BinaryMessenge
         const val SPOTIFY = "com.spotify.music"
     }
 
-    private fun playFromSearch(query: String, pkg: String?, only: Boolean, result: MethodChannel.Result) {
+    /**
+     * With [title] the search says it is a song (title + artist), not free text: "Coldplay Viva La
+     * Vida" alone made Apple Music play the album "Viva La Vida" from its first track.
+     */
+    private fun searchExtras(query: String, title: String?, artist: String?): Bundle = Bundle().apply {
+        putString(SearchManager.QUERY, query)
+        if (title.isNullOrBlank()) {
+            putString(MediaStore.EXTRA_MEDIA_FOCUS, "vnd.android.cursor.item/*")
+        } else {
+            putString(MediaStore.EXTRA_MEDIA_FOCUS, MediaStore.Audio.Media.ENTRY_CONTENT_TYPE)
+            putString(MediaStore.EXTRA_MEDIA_TITLE, title)
+            if (!artist.isNullOrBlank()) putString(MediaStore.EXTRA_MEDIA_ARTIST, artist)
+        }
+    }
+
+    private fun playFromSearch(query: String, title: String?, artist: String?, pkg: String?, only: Boolean, result: MethodChannel.Result) {
+        val extras = searchExtras(query, title, artist)
         val c = current
         if (c != null && (pkg == null || c.packageName == pkg) &&
             (c.playbackState?.actions ?: 0L) and PlaybackState.ACTION_PLAY_FROM_SEARCH != 0L) {
-            c.transportControls.playFromSearch(query, Bundle())
+            c.transportControls.playFromSearch(query, extras)
             return result.success("session")
         }
         val target = pkg ?: c?.packageName
         val tries = if (only && pkg != null) listOf(pkg) else listOf(target, SPOTIFY, null).distinct()
         for (p in tries) {
             val intent = Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH)
-                .putExtra(MediaStore.EXTRA_MEDIA_FOCUS, "vnd.android.cursor.item/*")
-                .putExtra(SearchManager.QUERY, query)
+                .putExtras(extras)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             if (p != null) intent.setPackage(p)
             try {

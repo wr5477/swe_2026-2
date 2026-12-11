@@ -735,6 +735,8 @@ class AppModel extends ChangeNotifier {
   /// ONRQ-9: on-device inference pauses when the app leaves the foreground.
   void handleLifecycle(AppLifecycleState state) {
     if (state == AppLifecycleState.paused || state == AppLifecycleState.inactive || state == AppLifecycleState.detached) flushSave();
+    if (state == AppLifecycleState.paused) _handRepeatToMusicApp();
+    if (state == AppLifecycleState.resumed) _takeRepeatBack();
     if (state == AppLifecycleState.paused && settings.engine == EngineKind.onDevice) {
       for (final t in _jobs.values) {
         t.cancel();
@@ -1675,6 +1677,30 @@ class AppModel extends ChangeNotifier {
     notifyListeners();
     unawaited(_restart(s, play: repeat));
     return true;
+  }
+
+  /// The music app was asked to repeat the song while Vinylo is away (QA #115).
+  NowPlayingSource? _repeatHandedTo;
+
+  /// Vinylo's own repeat ([catchSongEnd]) runs only while the player is on screen. With the repeat
+  /// button on and a collection song playing, the app going to the background (closed, screen off)
+  /// asks the music app to repeat the song itself, so it keeps repeating.
+  void _handRepeatToMusicApp() {
+    final s = source;
+    if (s == null || !settings.repeatSong || _repeatHandedTo != null) return;
+    final song = nowPlayingSong;
+    if (song == null || !isNowPlaying(song) || !isPlayingSong(song)) return;
+    _repeatHandedTo = s;
+    unawaited(s.setRepeatOne(true));
+  }
+
+  /// Back in Vinylo: the music app's repeat is turned off again, so other music there is not stuck
+  /// on one song; the player's own repeat takes over.
+  void _takeRepeatBack() {
+    final s = _repeatHandedTo;
+    if (s == null) return;
+    _repeatHandedTo = null;
+    unawaited(s.setRepeatOne(false));
   }
 
   Future<void> _restart(NowPlayingSource s, {required bool play}) async {

@@ -6,6 +6,7 @@ import com.spotify.android.appremote.api.Connector
 import com.spotify.android.appremote.api.SpotifyAppRemote
 import com.spotify.protocol.client.Subscription
 import com.spotify.protocol.types.PlayerState
+import com.spotify.protocol.types.Repeat
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
@@ -51,6 +52,13 @@ class SpotifyRemoteBridge(private val activity: Activity, messenger: BinaryMesse
                     }
                     call0.setResultCallback { reply { result.success(null) } }
                         .setErrorCallback { e -> reply { result.error(e.javaClass.simpleName, e.message, null) } }
+                }
+                // QA #115: Spotify repeats the song itself, so it keeps going with Vinylo closed.
+                "repeat" -> {
+                    val player = remote?.playerApi ?: return@setMethodCallHandler result.success(null)
+                    player.setRepeat(if (call.argument<Boolean>("one") == true) Repeat.ONE else Repeat.OFF)
+                        .setResultCallback { reply { result.success(null) } }
+                        .setErrorCallback { _ -> reply { result.success(null) } }
                 }
                 "state" -> {
                     val player = remote?.playerApi ?: return@setMethodCallHandler result.success(null)

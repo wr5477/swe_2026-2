@@ -100,7 +100,17 @@ class _LyricsBrowserViewState extends State<LyricsBrowserView> with SingleTicker
   @override
   void initState() {
     super.initState();
-    _web = WebViewController()
+    // QA #113: WKWebView plays every video full screen unless inline playback is allowed, and lyric
+    // sites autoplay video ads, so videos took over the screen by themselves. Inline playback plus
+    // "tap to play" keeps them in the page (and quiet, so the user's song keeps playing).
+    // Android's WebView already plays inline and waits for a tap.
+    final params = Platform.isIOS
+        ? WebKitWebViewControllerCreationParams(
+            allowsInlineMediaPlayback: true,
+            mediaTypesRequiringUserAction: const {PlaybackMediaTypes.audio, PlaybackMediaTypes.video},
+          )
+        : const PlatformWebViewControllerCreationParams();
+    _web = WebViewController.fromPlatformCreationParams(params)
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       // WKWebView's own user agent lacks the Version/Safari tokens, so sites with a bot check (Lyricsify)
       // fail to verify; a regular mobile Safari agent passes.

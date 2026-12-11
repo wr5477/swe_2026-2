@@ -53,6 +53,11 @@ abstract class NowPlayingSource {
   Future<void> next();
   Future<void> previous();
   Future<void> seek(double position);
+
+  /// Asks the music app itself to repeat the current song ([on]) or not (QA #115), so the song
+  /// keeps repeating while Vinylo is in the background or the screen is off. Best effort: an app
+  /// that does not take the command keeps its own setting.
+  Future<void> setRepeatOne(bool on);
   void dispose() {}
 }
 
@@ -112,6 +117,12 @@ class SimulatedSource implements NowPlayingSource {
     _anchorDate = DateTime.now();
     _broadcast();
   }
+
+  /// The last [setRepeatOne] request, for tests.
+  bool? repeatOne;
+
+  @override
+  Future<void> setRepeatOne(bool on) async => repeatOne = on;
 
   double _position() {
     final p = _isPlaying ? _anchorPosition + DateTime.now().difference(_anchorDate).inMicroseconds / 1e6 : _anchorPosition;

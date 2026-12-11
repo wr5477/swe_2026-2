@@ -12,6 +12,7 @@ import UIKit
 /// - `openAccessSettings`: shows the system permission prompt the first time, then Settings.
 /// - `start` / `stop`: begin / end reporting the playing track on the event channel.
 /// - `play`, `pause`, `next`, `previous`, `seek` {positionMs}, `artwork`, `playFromSearch` {query}.
+/// - `repeat` {one}: the Music app repeats the song (true) or not (false).
 /// - `catalogSearch` {query}: the first catalog songs; `playCatalogSong` {id}: plays one of them.
 /// - `libraryArtwork` {kind: playlist|album|song, id, name, artist}: a library cover as image data.
 /// - `libraryLists`: playlists and albums in the user's Apple Music library.
@@ -93,6 +94,12 @@ final class AppleMusicBridge: NSObject, FlutterStreamHandler {
       guard requireAccess(result) else { return }
       let ms = (call.arguments as? [String: Any])?["positionMs"] as? NSNumber
       player.playbackTime = max(0, (ms?.doubleValue ?? 0) / 1000)
+      result(nil)
+    case "repeat":
+      // QA #115: the Music app repeats the song itself, so it keeps going with Vinylo closed.
+      guard requireAccess(result) else { return }
+      let one = (call.arguments as? [String: Any])?["one"] as? Bool ?? false
+      MPMusicPlayerController.systemMusicPlayer.repeatMode = one ? .one : .none
       result(nil)
     case "artwork":
       let title = (call.arguments as? [String: Any])?["title"] as? String
