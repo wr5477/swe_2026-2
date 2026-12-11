@@ -833,6 +833,11 @@ class MusicAppSource implements NowPlayingSource {
 
 class CoverStore {
   static late Directory dir;
+  static int _seq = 0;
+
+  /// A new name each call, also within one millisecond (the cover and its gallery or Pinterest
+  /// copy are saved together, QA #69).
+  static String _name(String songID, String ext) => '$songID-${DateTime.now().millisecondsSinceEpoch}-${_seq++ % 1000}.$ext';
 
   /// Copies the picked (already downscaled to ≤1024 px) image into app storage. The name changes
   /// each time: reusing `<songID>.jpg` overwrote the file in place, and Flutter's image cache
@@ -840,7 +845,7 @@ class CoverStore {
   static String? save(String sourcePath, String songID) {
     try {
       dir.createSync(recursive: true);
-      final name = '$songID-${DateTime.now().millisecondsSinceEpoch}.jpg';
+      final name = _name(songID, 'jpg');
       File(sourcePath).copySync('${dir.path}/$name');
       return name;
     } catch (_) {
@@ -856,7 +861,7 @@ class CoverStore {
   }) {
     try {
       dir.createSync(recursive: true);
-      final name = '$songID-${DateTime.now().millisecondsSinceEpoch}.$ext';
+      final name = _name(songID, ext);
       File('${dir.path}/$name').writeAsBytesSync(bytes);
       return name;
     } catch (_) {

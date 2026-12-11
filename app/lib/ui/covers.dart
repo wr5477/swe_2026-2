@@ -197,7 +197,10 @@ class CoverPicker extends StatelessWidget {
     final model = context.readModel;
     try {
       final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1024, maxHeight: 1024, imageQuality: 85);
-      if (x != null) model.setCoverFromFile(songID, x.path);
+      if (x != null) {
+        model.setCoverFromFile(songID, x.path, source: 'gallery');
+        model.saveCoverPicks(songID, gallery: x.path);
+      }
     } catch (_) {
       if (context.mounted) showMessage(context, tr('사진을 불러오지 못했어요.'));
     }

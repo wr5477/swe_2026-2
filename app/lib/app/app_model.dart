@@ -93,6 +93,10 @@ class AddSongDraft {
   String sourceProvider = 'manual';
   String? curatedShelfID;
 
+  /// Photos picked on the cover screen from the gallery and from Pinterest, and where the chosen
+  /// cover came from (QA #69); kept with the song so "앨범 커버 수정" shows them again.
+  String? galleryPick, pinterestPick, coverSource;
+
   /// Album art from Spotify, downloaded by the add screen as the cover.
   String? coverURL;
 
@@ -623,7 +627,12 @@ class AppModel extends ChangeNotifier {
       // A new song starts from the 마이페이지 default; its toggle changes only this song.
       showReading: settings.showReading,
     );
-    if (coverSourcePath != null) song.coverPath = CoverStore.save(coverSourcePath, song.id);
+    if (coverSourcePath != null) {
+      song.coverPath = CoverStore.save(coverSourcePath, song.id);
+      if (song.coverPath != null) song.coverSource = draft.coverSource;
+    }
+    if (draft.galleryPick != null) song.galleryCover = CoverStore.save(draft.galleryPick!, song.id);
+    if (draft.pinterestPick != null) song.pinterestCover = CoverStore.save(draft.pinterestPick!, song.id);
     _mutate((s) {
       s.addSong(song, doc);
       // Language identification on the device (RQ-15).
@@ -797,8 +806,10 @@ class AppModel extends ChangeNotifier {
 
   void deleteSong(String songID, {required bool keepPhrases}) {
     _jobs.remove(songID)?.cancel();
-    final cover = collection.song(songID)?.coverPath;
-    if (cover != null) CoverStore.delete(cover);
+    final song = collection.song(songID);
+    for (final f in [song?.coverPath, song?.galleryCover, song?.pinterestCover]) {
+      if (f != null) CoverStore.delete(f);
+    }
     _mutate((s) => s.deleteSong(songID, keepPhrases: keepPhrases));
     quiz.forget(songID);
     _toServer((api, token) => api.deleteSong(token, songID));
@@ -1950,19 +1961,47 @@ class AppModel extends ChangeNotifier {
 
   // ── Covers chosen while translating (Notion "LLM이 번역하는 동안") ──
 
-  void setCoverFromFile(String songID, String path) => _replaceCover(songID, CoverStore.save(path, songID));
+  /// [source] is where the cover came from (`album`, `gallery`, `pinterest`, `preset:<i>`), so
+  /// "앨범 커버 수정" opens with it selected (QA #69).
+  void setCoverFromFile(String songID, String path, {String? source}) =>
+      _replaceCover(songID, CoverStore.save(path, songID), source: source);
 
   /// A generated "CD colour" cover rendered to PNG by the UI.
-  void setCoverBytes(String songID, Uint8List png) => _replaceCover(songID, CoverStore.saveBytes(png, songID));
+  void setCoverBytes(String songID, Uint8List png, {String? source}) =>
+      _replaceCover(songID, CoverStore.saveBytes(png, songID), source: source);
 
-  void _replaceCover(String songID, String? name) {
+  void _replaceCover(String songID, String? name, {String? source}) {
     if (name == null) {
       showBanner(AppBanner(tr('커버를 저장하지 못했어요.')));
       return;
     }
     final old = collection.song(songID)?.coverPath;
     if (old != null && old != name) CoverStore.delete(old);
-    _mutate((s) => s.updateSong(songID, (song) => song.coverPath = name));
+    _mutate((s) => s.updateSong(songID, (song) {
+          song.coverPath = name;
+          song.coverSource = source;
+        }));
+  }
+
+  /// Keeps the photos picked from the gallery and from Pinterest with the song (QA #69), as their
+  /// own copies beside the cover, so "앨범 커버 수정" still shows them in their tiles. A path that is
+  /// already the kept copy (the edit screen shows it) is left alone.
+  void saveCoverPicks(String songID, {String? gallery, String? pinterest}) {
+    final song = collection.song(songID);
+    if (song == null || (gallery == null && pinterest == null)) return;
+    String? keep(String? old, String? picked) {
+      if (picked == null || (old != null && CoverStore.file(old).path == picked)) return old;
+      final name = CoverStore.save(picked, songID);
+      if (name == null) return old;
+      if (old != null) CoverStore.delete(old);
+      return name;
+    }
+
+    final g = keep(song.galleryCover, gallery), p = keep(song.pinterestCover, pinterest);
+    _mutate((s) => s.updateSong(songID, (x) {
+          x.galleryCover = g;
+          x.pinterestCover = p;
+        }));
   }
 
   // ── Spotify library (playlists, saved albums, liked songs) ──

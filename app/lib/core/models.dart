@@ -77,6 +77,13 @@ class Song {
 
   /// File name inside the app's covers directory. Covers are never uploaded (RQ-6).
   String? coverPath;
+
+  /// The last photos picked from the gallery and from Pinterest on the cover screen (QA #69),
+  /// file names inside the covers directory, so "앨범 커버 수정" shows them again.
+  String? galleryCover, pinterestCover;
+
+  /// Where [coverPath] came from: `album`, `gallery`, `pinterest` or `preset:<index>` (QA #69).
+  String? coverSource;
   LyricsType lyricsType;
 
   /// Where the lyrics came from, for example "lrclib" or "manual".
@@ -102,6 +109,9 @@ class Song {
     this.album,
     this.duration,
     this.coverPath,
+    this.galleryCover,
+    this.pinterestCover,
+    this.coverSource,
     required this.lyricsType,
     required this.sourceProvider,
     this.offset = 0,
@@ -131,6 +141,9 @@ class Song {
     _put(m, 'album', album);
     _put(m, 'duration', duration);
     _put(m, 'coverPath', coverPath);
+    _put(m, 'galleryCover', galleryCover);
+    _put(m, 'pinterestCover', pinterestCover);
+    _put(m, 'coverSource', coverSource);
     _put(m, 'conqueredAt', conqueredAt == null ? null : c.encode(conqueredAt!));
     _put(m, 'curatedShelfID', curatedShelfID);
     _put(m, 'targetLanguage', targetLanguage);
@@ -145,6 +158,9 @@ class Song {
         album: j['album'] as String?,
         duration: _toDouble(j['duration']),
         coverPath: j['coverPath'] as String?,
+        galleryCover: j['galleryCover'] as String?,
+        pinterestCover: j['pinterestCover'] as String?,
+        coverSource: j['coverSource'] as String?,
         lyricsType: _enumByName(LyricsType.values, j['lyricsType'], LyricsType.plain),
         sourceProvider: j['sourceProvider'] as String? ?? 'manual',
         offset: _toDouble(j['offset']) ?? 0,

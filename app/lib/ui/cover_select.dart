@@ -53,8 +53,47 @@ class _CoverSelectViewState extends State<CoverSelectView> {
   @override
   void initState() {
     super.initState();
+    _restorePicks();
     _loadAlbumArt();
   }
+
+  /// "앨범 커버 수정" (QA #69): the photos picked before from the gallery and from Pinterest are
+  /// back in their tiles, and the tile the current cover came from is selected.
+  void _restorePicks() {
+    final id = widget.songID;
+    final song = id == null ? null : context.readModel.collection.song(id);
+    if (song == null) return;
+    String? kept(String? name) {
+      if (name == null) return null;
+      final f = CoverStore.file(name);
+      return f.existsSync() ? f.path : null;
+    }
+
+    _galleryPath = kept(song.galleryCover);
+    _pinterestPath = kept(song.pinterestCover);
+    final from = song.coverSource ?? '';
+    if (from == 'gallery' && _galleryPath != null) {
+      _source = CoverSource.gallery;
+    } else if (from == 'pinterest' && _pinterestPath != null) {
+      _source = CoverSource.pinterest;
+    } else if (from.startsWith('preset:')) {
+      final i = int.tryParse(from.substring(7));
+      if (i != null && i >= 0 && i < DiscCoverStyle.presets.length) {
+        _source = CoverSource.preset;
+        _preset = i;
+        WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToPreset(i));
+      }
+    }
+    // A restored choice is not replaced by the album cover when it arrives.
+    if (_source != null) _touched = true;
+  }
+
+  /// Where the chosen cover comes from, as kept on the song (QA #69).
+  String? get _sourceName => switch (_source) {
+    CoverSource.preset => 'preset:$_preset',
+    final s? => s.name,
+    null => null,
+  };
 
   @override
   void dispose() {
@@ -144,8 +183,7 @@ class _CoverSelectViewState extends State<CoverSelectView> {
       isScrollControlled: true,
       backgroundColor: context.theme.surfaceRaised,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      // Artist name only: Pinterest has far more artist photos than pins for one song title.
-      builder: (_) => _PinterestSheet(query: (draft.artist.trim().isEmpty ? draft.title : draft.artist).trim(), pick: _pickPhoto),
+      builder: (_) => _PinterestSheet(artist: draft.artist.trim(), title: draft.title.trim(), pick: _pickPhoto),
     );
     if (p == null || !mounted) return;
     _pinterestPath = p;
@@ -179,10 +217,16 @@ class _CoverSelectViewState extends State<CoverSelectView> {
     if (!mounted) return;
     final songID = widget.songID;
     if (songID != null) {
-      if (path != null) context.readModel.setCoverFromFile(songID, path);
+      final model = context.readModel;
+      if (path != null) model.setCoverFromFile(songID, path, source: _sourceName);
+      model.saveCoverPicks(songID, gallery: _galleryPath, pinterest: _pinterestPath);
       Navigator.of(context).pop();
       return;
     }
+    draft
+      ..galleryPick = _galleryPath
+      ..pinterestPick = _pinterestPath
+      ..coverSource = _sourceName;
     await addToCollection(context, draft, coverPath: path);
     if (mounted) setState(() => _saving = false);
   }
@@ -423,15 +467,22 @@ class _CoverSelectViewState extends State<CoverSelectView> {
 /// Pinterest has no public image search for apps, so the sheet opens Pinterest's search in the
 /// browser and then lets the user pick the saved image from the gallery (no simulated results).
 class _PinterestSheet extends StatefulWidget {
-  final String query;
+  final String artist, title;
   final Future<String?> Function() pick;
-  const _PinterestSheet({required this.query, required this.pick});
+  const _PinterestSheet({required this.artist, required this.title, required this.pick});
   @override
   State<_PinterestSheet> createState() => _PinterestSheetState();
 }
 
 class _PinterestSheetState extends State<_PinterestSheet> {
-  late final _q = TextEditingController(text: widget.query);
+  /// Search words under the field (QA #67): artist (the default, Pinterest has far more artist
+  /// photos than pins for one song title), song title, and the artist with "vintage" / "funny".
+  late final List<String> _suggestions = {
+    if (widget.artist.isNotEmpty) widget.artist,
+    if (widget.title.isNotEmpty) widget.title,
+    if (widget.artist.isNotEmpty) ...['${widget.artist} vintage', '${widget.artist} funny'],
+  }.toList();
+  late final _q = TextEditingController(text: _suggestions.isEmpty ? '' : _suggestions.first);
 
   @override
   void dispose() {
@@ -486,6 +537,7 @@ class _PinterestSheetState extends State<_PinterestSheet> {
             controller: _q,
             textInputAction: TextInputAction.search,
             onSubmitted: (_) => _open(),
+            onChanged: (_) => setState(() {}),
             style: TextStyle(color: t.textPrimary, fontSize: 15),
             decoration: InputDecoration(
               prefixIcon: Icon(Icons.search, color: t.textTertiary),
@@ -495,7 +547,34 @@ class _PinterestSheetState extends State<_PinterestSheet> {
               contentPadding: const EdgeInsets.symmetric(vertical: 12),
             ),
           ),
-          const SizedBox(height: 10),
+          if (_suggestions.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            Text(
+              tr('추천 검색어'),
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: t.textTertiary),
+            ),
+          ],
+          const SizedBox(height: 8),
+          // Tapping a word puts it in the field; "핀터레스트 열기" searches it.
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final s in _suggestions)
+                ChoiceChip(
+                  label: Text(s, style: TextStyle(fontSize: 13, color: _q.text.trim() == s ? t.onAccent : t.textPrimary)),
+                  selected: _q.text.trim() == s,
+                  showCheckmark: false,
+                  selectedColor: t.accent,
+                  backgroundColor: t.surface,
+                  side: BorderSide(color: t.stroke),
+                  onSelected: (_) => setState(() {
+                    _q.text = s;
+                    _q.selection = TextSelection.collapsed(offset: s.length);
+                  }),
+                ),
+            ],
+          ),
           const SizedBox(height: 16),
           PrimaryButton(tr('핀터레스트 열기'), icon: Icons.north_east_rounded, onPressed: _open),
           const SizedBox(height: 8),
