@@ -188,9 +188,12 @@ function balanceUpdate(userId, change, { condition, names = {}, values = {}, set
 /**
  * The starting coins, once per account (QA #108): accounts made before coins started get them on
  * their next call too. [extra] carries a new account's streak from the phone. False when given
- * already.
+ * already (or the balance changed meanwhile; the next call tries again).
+ *
+ * The coins only fill the wallet up to [cap] (QA #121): an account that already held a coin from
+ * before (a song conquered before coins started) got 1 + 3 = 4.
  */
-export async function startCoins(userId, amount, now, extra = {}) {
+export async function startCoins(userId, amount, now, extra = {}, cap = Infinity) {
   const t = toAttr(new Date(now).toISOString());
   const names = {}, values = { ':t': t }, set = ['coinsStartedAt = :t'];
   for (const [k, v] of Object.entries(extra)) {
@@ -198,11 +201,18 @@ export async function startCoins(userId, amount, now, extra = {}) {
     values[`:${k}`] = toAttr(v);
     set.push(`#${k} = :${k}`);
   }
+  let add = amount, condition = 'attribute_not_exists(coinsStartedAt)';
+  if (Number.isFinite(cap)) {
+    const balance = (await getProfile(userId))?.coinBalance ?? 0;
+    add = Math.max(0, Math.min(amount, cap - balance));
+    condition += ' AND coinBalance = :bal';
+    values[':bal'] = toAttr(balance);
+  }
   try {
     await send(new TransactWriteItemsCommand({
       TransactItems: [
-        balanceUpdate(userId, amount, { condition: 'attribute_not_exists(coinsStartedAt)', names, values, set }),
-        ledgerPut(userId, amount, 'start', null, now),
+        balanceUpdate(userId, add, { condition, names, values, set }),
+        ...(add > 0 ? [ledgerPut(userId, add, 'start', null, now)] : []),
       ],
     }));
     return true;

@@ -196,7 +196,7 @@ function wallet(p, now) {
 /** Gives an account made before coins its starting coins (once); returns the profile as it is now. */
 async function started(uid, p, now) {
   if (p.coinsStartedAt) return p;
-  await db.startCoins(uid, COIN.start, now);
+  await db.startCoins(uid, COIN.start, now, {}, COIN_CAP);
   return db.getProfile(uid);
 }
 
@@ -226,7 +226,7 @@ async function signIn(event, now) {
     const guest = isNew ? guestWalletInput(body.guest, today(now)) : null;
     const extra = guest?.lastStudyDay ? { streakDays: guest.streakDays, lastStudyDay: guest.lastStudyDay } : {};
     if (guest?.streakRewards) extra.streakRewards = guest.streakRewards;
-    await db.startCoins(who.userId, guest ? guest.coins : COIN.start, now, extra);
+    await db.startCoins(who.userId, guest ? guest.coins : COIN.start, now, extra, COIN_CAP);
     user = await db.getProfile(who.userId);
   }
   const session = sessionToken({ secret: await secret(env.SESSION_SECRET_PARAM), userId: who.userId, now });

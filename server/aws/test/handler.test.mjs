@@ -351,3 +351,17 @@ test('fake door taps are stored as interest reports', async () => {
   assert.equal(all.at(-1).push.BOOL, true);
   assert.equal((await call('POST', '/v1/reports', { body: { kind: 'interest', item: 'ad', notify: true, pushToken: 'bad token!' } })).status, 400);
 });
+
+test('starting coins never fill the wallet past 3 LP (QA #121)', async () => {
+  const store = await import('../src/store.mjs');
+  const uid = 'google:qa121';
+  await store.upsertProfile(uid, { userId: uid, provider: 'google' }, T0);
+  // A song conquered before coins started: 1 LP already there, then the starting three.
+  assert.deepEqual(await store.conquer(uid, 'song-1', 1, new Date(T0).toISOString(), T0), { bonus: 1, full: false });
+  assert.equal(await store.startCoins(uid, 3, T0, {}, 3), true);
+  assert.equal((await store.getProfile(uid)).coinBalance, 3);
+  assert.equal(await store.startCoins(uid, 3, T0, {}, 3), false, 'once per account');
+  assert.equal((await store.getProfile(uid)).coinBalance, 3);
+  const starts = [...table.values()].filter((i) => i.pk.S === uid && i.reason?.S === 'start');
+  assert.deepEqual(starts.map((i) => Number(i.change.N)), [2]);
+});
