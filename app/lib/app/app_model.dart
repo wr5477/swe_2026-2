@@ -158,15 +158,21 @@ class AppSettings {
   /// 발음 above each original line, when the translation has one.
   bool showReading = false;
 
-  /// The player's repeat button: at the end of the song it starts over instead of stopping.
-  bool repeatSong = false;
+  /// The player's repeat button (QA #70, like other music apps): what happens at the end of a song.
+  /// One song by default.
+  SongRepeat repeat = SongRepeat.one;
+
+  /// The song starts over at its end ([SongRepeat.one]).
+  bool get repeatSong => repeat == SongRepeat.one;
 
 
   /// Which set of defaults these settings were saved with; see [defaultsNow].
   int defaults = defaultsNow;
 
   /// 1 (0.18.5): 발음 off and the stack home are the new defaults, also for people updating.
-  static const defaultsNow = 1;
+  /// 2, 3 (0.18.19): 한 곡 반복 for everyone, also people updating (QA #70: the repeat button is
+  /// left out of the player for now, so there is no other choice).
+  static const defaultsNow = 3;
   Set<SourceID> connectedSources = {};
 
   /// The signed-in account, Google or Apple (profile only; null when signed out).
@@ -213,7 +219,7 @@ class AppSettings {
         'uiLanguage': uiLanguage,
         'showTranslation': showTranslation,
         'showReading': showReading,
-        'repeatSong': repeatSong,
+        'repeat': repeat.name,
         'defaults': defaults,
         'connectedSources': connectedSources.map((s) => s.name).toList(),
         'account': account?.toJson(),
@@ -243,7 +249,9 @@ class AppSettings {
     s.uiLanguage = j['uiLanguage'] as String? ?? Language.korean.code;
     s.showTranslation = j['showTranslation'] != false;
     s.showReading = j['showReading'] == true;
-    s.repeatSong = j['repeatSong'] == true;
+    // Before the three modes it was a switch, repeatSong (on = one song, off = none).
+    s.repeat = SongRepeat.values.where((m) => m.name == j['repeat']).firstOrNull ??
+        (j['repeatSong'] == false ? SongRepeat.off : SongRepeat.one);
     // Nothing saved yet (a new install) has nothing to migrate.
     s.defaults = (j['defaults'] as num?)?.toInt() ?? (j.isEmpty ? defaultsNow : 0);
     s.connectedSources = ((j['connectedSources'] as List?) ?? const [])
@@ -272,6 +280,17 @@ class AppSettings {
 /// How the home shows the collection, in the order of the folding button next to "노래 추가".
 /// The stack is the default.
 enum LibraryLayout { stack, carousel, grid, list }
+
+/// The end of a song (QA #70): [one] starts it over, [all] plays the next song of the collection
+/// (home order, looping), [off] goes back to the start and stops. The button cycles
+/// one → all → off → one.
+enum SongRepeat {
+  one,
+  all,
+  off;
+
+  SongRepeat get next => SongRepeat.values[(index + 1) % SongRepeat.values.length];
+}
 
 /// Stack trial: the front song's names at the bottom right or the top left.
 enum StackInfo { bottomRight, topLeft }
@@ -435,15 +454,24 @@ class AppModel extends ChangeNotifier {
 
   /// Moves settings saved by an older version to the current defaults, once.
   void _applyNewDefaults() {
-    if (settings.defaults >= AppSettings.defaultsNow) return;
-    for (final song in [...collection.songs]) {
-      if (song.showReading != null) _mutate((s) => s.updateSong(song.id, (x) => x.showReading = false));
+    final from = settings.defaults;
+    if (from >= AppSettings.defaultsNow) return;
+    if (from < 1) {
+      for (final song in [...collection.songs]) {
+        if (song.showReading != null) _mutate((s) => s.updateSong(song.id, (x) => x.showReading = false));
+      }
+      flushSave();
     }
-    flushSave();
-    updateSettings((s) => s
-      ..showReading = false
-      ..libraryLayout = LibraryLayout.stack
-      ..defaults = AppSettings.defaultsNow);
+    // Each step once: a later step leaves what an earlier one set (and the user changed since) alone.
+    updateSettings((s) {
+      if (from < 1) {
+        s
+          ..showReading = false
+          ..libraryLayout = LibraryLayout.stack;
+      }
+      if (from < 3) s.repeat = SongRepeat.one;
+      s.defaults = AppSettings.defaultsNow;
+    });
   }
 
   @visibleForTesting
@@ -737,6 +765,8 @@ class AppModel extends ChangeNotifier {
     if (state == AppLifecycleState.paused || state == AppLifecycleState.inactive || state == AppLifecycleState.detached) flushSave();
     if (state == AppLifecycleState.paused) _handRepeatToMusicApp();
     if (state == AppLifecycleState.resumed) _takeRepeatBack();
+    _foreground = state == AppLifecycleState.resumed || state == AppLifecycleState.inactive;
+    _updateEndWatch();
     if (state == AppLifecycleState.paused && settings.engine == EngineKind.onDevice) {
       for (final t in _jobs.values) {
         t.cancel();
@@ -1672,11 +1702,98 @@ class AppModel extends ChangeNotifier {
     final now = DateTime.now();
     if (_endCaught != null && now.difference(_endCaught!) < const Duration(seconds: 4)) return false;
     _endCaught = now;
-    final repeat = settings.repeatSong;
+    // 다음 곡 (QA #70): the next song of the collection opens and plays; the music app is paused
+    // first so it does not move on to a track of its own.
+    if (settings.repeat == SongRepeat.all) {
+      final next = adjacentSong(song, 1);
+      if (next != null) {
+        unawaited(s.pause().catchError((_) {}));
+        playAdjacent(song, 1);
+        return true;
+      }
+    }
+    final repeat = settings.repeat != SongRepeat.off;
     _seek = _SeekOverride(song.id, 0, now, repeat);
+    endsCaught++;
     notifyListeners();
     unawaited(_restart(s, play: repeat));
     return true;
+  }
+
+  // ── 한 곡 반복 on any screen (QA #70) ──
+  // The player caught the end only while its lyrics were the top screen, so a song played from the
+  // home, another tab or the mini player ran on to the music app's next track ("sometimes it
+  // repeats, sometimes not"). With 한 곡 반복 the end is now caught here, on any screen, while
+  // Vinylo is in front; in the background the music app repeats it ([_handRepeatToMusicApp]).
+
+  Timer? _endWatch;
+  bool _foreground = true;
+
+  /// Tap sync is recording this song: its end is left alone.
+  String? recordingSongID;
+
+  /// Ends caught so far, so the player on screen scrolls its lyrics back to the top.
+  int endsCaught = 0;
+
+  void _updateEndWatch() {
+    final on = _foreground && settings.repeat == SongRepeat.one && (nowPlaying?.isPlaying ?? false);
+    if (on) {
+      _endWatch ??= Timer.periodic(const Duration(milliseconds: 200), (_) => checkSongEnd());
+    } else {
+      _endWatch?.cancel();
+      _endWatch = null;
+    }
+  }
+
+  /// The collection song playing, started over just before its end (한 곡 반복).
+  @visibleForTesting
+  bool checkSongEnd() {
+    final song = nowPlayingSong;
+    if (song == null || song.id == recordingSongID || settings.repeat != SongRepeat.one) return false;
+    _noteNearEnd(song);
+    return catchSongEnd(song);
+  }
+
+  /// A collection song seen in its last seconds, and when.
+  ({String songID, DateTime at})? _nearEnd;
+
+  /// How close to the reported end a song counts as ending. Music apps report a length that can be
+  /// a few seconds longer than the audio (Apple Music's "Espresso": 175.5 s, over at about 172 s),
+  /// so the song may change before [endMargin] is reached.
+  static const nearEndWindow = 8.0;
+
+  void _noteNearEnd(Song song) {
+    final snap = nowPlaying;
+    final length = snap?.track.duration;
+    if (snap == null || !snap.isPlaying || length == null || !isNowPlaying(song)) return;
+    final position = (SyncEngine()..update(snap)).position();
+    if (position != null && position >= length - nearEndWindow) _nearEnd = (songID: song.id, at: DateTime.now());
+  }
+
+  /// The music app moved on from a collection song in its last seconds (QA #70, 한 곡 반복): the
+  /// song is brought back and plays from the start. Back first (the previous track, at its start),
+  /// then, if the music app did not come back to it, the song is asked for again.
+  void _bringBackEndedSong(NowPlayingSource from, PlaybackSnapshot snap) {
+    final near = _nearEnd;
+    if (near == null || settings.repeat != SongRepeat.one) return;
+    if (DateTime.now().difference(near.at) > const Duration(seconds: 6)) {
+      _nearEnd = null;
+      return;
+    }
+    final song = collection.song(near.songID);
+    if (song == null || near.songID == recordingSongID || TrackMatcher.matches(song.trackKey, snap.track)) return;
+    _nearEnd = null;
+    final now = DateTime.now();
+    _endCaught = now;
+    endsCaught++;
+    _seek = _SeekOverride(song.id, 0, now, true);
+    unawaited(() async {
+      try {
+        await from.previous();
+        await Future<void>.delayed(const Duration(milliseconds: 1800));
+        if (!isNowPlaying(song)) await playSong(song);
+      } catch (_) {}
+    }());
   }
 
   /// The music app was asked to repeat the song while Vinylo is away (QA #115).
@@ -1814,6 +1931,24 @@ class AppModel extends ChangeNotifier {
     }
   }
 
+  /// The player's ⏮ / ⏭ (QA #70): the song before or after [song] in the home order (newest first,
+  /// looping like the home carousel), songs still translating left out.
+  Song? adjacentSong(Song song, int step) {
+    final list = collection.songsNewestFirst.where((s) => s.id == song.id || !isTranslating(s.id)).toList();
+    final i = list.indexWhere((s) => s.id == song.id);
+    if (i < 0 || list.length < 2) return null;
+    return list[(i + step) % list.length];
+  }
+
+  /// Opens the song before or after [song] in place of its player and plays it there.
+  void playAdjacent(Song song, int step) {
+    final next = adjacentSong(song, step);
+    if (next == null) return;
+    final path = [...libraryPath];
+    if (path.isNotEmpty && path.last is PlayerRoute) path.removeLast();
+    setPath([...path, PlayerRoute(next.id, play: true)]);
+  }
+
   /// What a music app is searched for to find [song].
   String searchQuery(Song song) => '${TrackNormalizer.primaryArtist(song.artist)} ${song.title}'.trim();
 
@@ -1865,6 +2000,7 @@ class AppModel extends ChangeNotifier {
     if (from != source && source != null && (nowPlaying?.isPlaying ?? false) && !snap.isPlaying) return;
     source = from;
     activeSourceID = from.id;
+    _bringBackEndedSong(from, snap);
     nowPlaying = snap;
     _learnTrackID(snap);
     if (from == _musicApp && snap.appPackage != null && snap.isPlaying && prefs.getString(_musicPackageKey) != snap.appPackage) {
@@ -1884,6 +2020,7 @@ class AppModel extends ChangeNotifier {
       }
     }
     if (from == _musicApp) _artFromMusicApp(snap);
+    _updateEndWatch();
     notifyListeners();
   }
 

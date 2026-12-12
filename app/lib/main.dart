@@ -24,6 +24,8 @@ import 'ui/translating.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Portrait only (QA #123): the screens are laid out for a phone held upright.
+  await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   final model = await AppModel.create();
   runApp(LyricsTranslatorApp(model: model));
   // Push notifications and usage numbers (QA #98); the first frame does not wait for them.

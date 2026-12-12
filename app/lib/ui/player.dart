@@ -39,6 +39,9 @@ class _PlayerViewState extends State<PlayerView> with TickerProviderStateMixin {
   late final AnimationController _drift = AnimationController(vsync: this, duration: const Duration(seconds: 240));
   late final Timer _ticker;
   late AppModel _model;
+
+  /// [AppModel.endsCaught] when last seen (QA #70).
+  late int _endsSeen = _model.endsCaught;
   final _scroll = ScrollController();
   final _keys = <int, GlobalKey>{};
   int? _lastIndex;
@@ -70,7 +73,18 @@ class _PlayerViewState extends State<PlayerView> with TickerProviderStateMixin {
       if (!mounted) return;
       final song = _model.collection.song(id);
       if (song == null) return;
+      // Tap sync recording: the model leaves this song's end alone.
+      if (_rec != null) {
+        _model.recordingSongID = id;
+      } else if (_model.recordingSongID == id) {
+        _model.recordingSongID = null;
+      }
       if (_watched && _model.catchSongEnd(song)) _toTop();
+      // 한 곡 반복 caught the end in the model (QA #70): back to the first lines here too.
+      if (_model.endsCaught != _endsSeen) {
+        _endsSeen = _model.endsCaught;
+        if (_watched && _model.isNowPlaying(song)) _toTop();
+      }
       if (_currentIndex(_model, song, _model.collection.linesFor(id)) != _lastIndex) setState(() {});
     });
     // The "only play and pause" note may show once on this song screen (QA #104).
@@ -104,6 +118,7 @@ class _PlayerViewState extends State<PlayerView> with TickerProviderStateMixin {
   @override
   void dispose() {
     _ticker.cancel();
+    if (_model.recordingSongID == id) _model.recordingSongID = null;
     _resume?.cancel();
     _drift.dispose();
     _scroll.dispose();
@@ -515,6 +530,7 @@ class _PlayerViewState extends State<PlayerView> with TickerProviderStateMixin {
           ),
         ),
       ),
+      // The repeat button (RepeatButton, QA #70) is left out for now: songs always repeat (한 곡 반복).
       if (_hasReadings(model))
         Positioned(top: 0, right: 0, child: _ReadingToggle(on: model.readingOn(id), onChanged: (v) => model.setReading(id, v))),
       if (!_following && current != null)

@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:math';
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 
 import '../app/app_model.dart';
@@ -110,10 +112,19 @@ class _PlaybackControlsState extends State<PlaybackControls> with SingleTickerPr
     final canSeek = synced && duration > 0;
     final timeStyle = TextStyle(fontSize: 12, height: 16 / 12, letterSpacing: -0.18, color: c.subtle, fontFeatures: const [FontFeature.tabularFigures()]);
 
-    final transport = Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-      _ctrl(c, Icons.replay_5_rounded, tr('5초 뒤로'), active ? () => _seek(model, song, position - 5, duration) : null, widget.compact),
-      SizedBox(width: widget.compact ? 28 : 44),
-      Semantics(
+    // QA #70: < and > go to the previous / next lyric line when the lyrics are synced, else 5 s.
+    final byLine = synced && lines.any((l) => l.start != null);
+    void step(bool forward) {
+      if (!byLine) return _seek(model, song, position + (forward ? 5 : -5), duration);
+      final target = lineStepTarget(song, lines, position, forward);
+      if (target != null) _seek(model, song, target, duration);
+    }
+
+    // iOS with another app than Apple Music: only play and pause (Vinylo can't move it).
+    final onlyPlay = model.playsElsewhere;
+    final skipSongs = !widget.compact && !onlyPlay;
+    final gap = widget.compact ? 28.0 : (skipSongs ? 20.0 : 44.0);
+    final play = Semantics(
         button: true,
         label: isPlaying ? tr('일시정지') : tr('재생'),
         excludeSemantics: true,
@@ -133,10 +144,24 @@ class _PlaybackControlsState extends State<PlaybackControls> with SingleTickerPr
             ),
           ),
         ),
-      ),
-      SizedBox(width: widget.compact ? 28 : 44),
-      _ctrl(c, Icons.forward_5_rounded, tr('5초 앞으로'), active ? () => _seek(model, song, position + 5, duration) : null, widget.compact),
-    ]);
+      );
+    final transport = Row(mainAxisAlignment: MainAxisAlignment.center, children: onlyPlay
+        ? [play]
+        : [
+            if (skipSongs) ...[
+              _ctrl(c, Icons.skip_previous_rounded, tr('이전 곡'), () => model.playAdjacent(song, -1), false),
+              SizedBox(width: gap),
+            ],
+            _ctrl(c, Icons.chevron_left_rounded, byLine ? tr('이전 줄') : tr('5초 뒤로'), active ? () => step(false) : null, widget.compact),
+            SizedBox(width: gap),
+            play,
+            SizedBox(width: gap),
+            _ctrl(c, Icons.chevron_right_rounded, byLine ? tr('다음 줄') : tr('5초 앞으로'), active ? () => step(true) : null, widget.compact),
+            if (skipSongs) ...[
+              SizedBox(width: gap),
+              _ctrl(c, Icons.skip_next_rounded, tr('다음 곡'), () => model.playAdjacent(song, 1), false),
+            ],
+          ]);
 
     final bar = _SeekBar(
       colors: c,
@@ -227,32 +252,8 @@ class _PlaybackControlsState extends State<PlaybackControls> with SingleTickerPr
       bar,
       Padding(padding: const EdgeInsets.only(top: 2), child: times),
       SizedBox(height: widget.compact ? 4 : 10),
-      if (widget.compact)
-        transport
-      else
-        Stack(alignment: Alignment.center, children: [
-          transport,
-          Positioned(right: 0, child: _repeat(model, c)),
-        ]),
+      transport,
     ]);
-  }
-
-  /// On: the song starts over at its end. Off: it goes back to the start and stops there.
-  Widget _repeat(AppModel model, ControlColors c) {
-    final on = model.settings.repeatSong;
-    return Semantics(
-      toggled: on,
-      child: IconButton(
-        tooltip: on ? tr('한 곡 반복 끄기') : tr('한 곡 반복'),
-        onPressed: () {
-          HapticFeedback.selectionClick();
-          model.updateSettings((s) => s.repeatSong = !on);
-        },
-        iconSize: 24,
-        color: on ? c.brand : c.subtle,
-        icon: const Icon(Icons.repeat_one_rounded),
-      ),
-    );
   }
 
   Widget _ctrl(ControlColors c, IconData icon, String label, VoidCallback? onTap, bool compact) => IconButton(
@@ -530,4 +531,155 @@ class _SeekPainter extends CustomPainter {
       o.colors != colors ||
       o.segments.length != segments.length ||
       o.ticks.length != ticks.length;
+}
+
+/// Where < and > go on synced lyrics (QA #70): > to the next line's start; < to the start of the
+/// line being sung, or the line before when it only just began (1.5 s), like a music app's ⏮.
+/// Null when there is no next line.
+double? lineStepTarget(Song song, List<LyricLine> lines, double position, bool forward) {
+  final starts = [
+    for (final l in lines)
+      if (l.start != null && l.text.trim().isNotEmpty) l.start! + song.offset,
+  ]..sort();
+  if (forward) return starts.where((s) => s > position + 0.3).firstOrNull;
+  return starts.where((s) => s < position - 1.5).lastOrNull ?? 0;
+}
+
+/// The repeat button (QA #70, under the 발음 switch at the top right of the lyrics): a round glass
+/// button like the tab bar (frosted, a thin light rim, a soft shadow) that cycles 한 곡 반복 → 전체
+/// 반복 (the next song, looping) → 반복 안 함, like other music apps. A tap squeezes it and it springs
+/// back like jelly; the icon tells the mode (no label): 🔂 mint, 🔁 mint, 🔁 grey.
+class RepeatButton extends StatefulWidget {
+  final ControlColors colors;
+  const RepeatButton({super.key, required this.colors});
+
+  static String label(SongRepeat m) => switch (m) {
+        SongRepeat.one => tr('한 곡 반복'),
+        SongRepeat.all => tr('전체 반복'),
+        SongRepeat.off => tr('반복 안 함'),
+      };
+
+  @override
+  State<RepeatButton> createState() => _RepeatButtonState();
+}
+
+class _RepeatButtonState extends State<RepeatButton> with SingleTickerProviderStateMixin {
+  static const _size = 44.0;
+  static const _spring = SpringDescription(mass: 1, stiffness: 420, damping: 13);
+  // The button's scale: pressed in, then a spring back to 1 that overshoots a little (jelly).
+  late final AnimationController _scale = AnimationController.unbounded(vsync: this, value: 1);
+
+  @override
+  void dispose() {
+    _scale.dispose();
+    super.dispose();
+  }
+
+  void _press(bool down) {
+    if (down) {
+      _scale.animateTo(0.84, duration: const Duration(milliseconds: 90), curve: Curves.easeOut);
+    } else {
+      _scale.animateWith(SpringSimulation(_spring, _scale.value, 1, _scale.velocity));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final model = context.model;
+    final c = widget.colors;
+    final mode = model.settings.repeat;
+    final on = mode != SongRepeat.off;
+    final name = RepeatButton.label(mode);
+    final disable = MediaQuery.of(context).disableAnimations;
+    return Semantics(
+      button: true,
+      label: tr('반복'),
+      value: name,
+      excludeSemantics: true,
+      child: Tooltip(
+        message: name,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: (_) => _press(true),
+          onTapUp: (_) => _press(false),
+          onTapCancel: () => _press(false),
+          onTap: () {
+            HapticFeedback.selectionClick();
+            model.updateSettings((s) => s.repeat = mode.next);
+          },
+          child: AnimatedBuilder(
+            animation: _scale,
+            // Wider than tall while squeezed, taller while springing back: the jelly wobble.
+            builder: (context, child) {
+              final k = _scale.value;
+              return Transform(
+                alignment: Alignment.center,
+                transform: Matrix4.diagonal3Values(k + (1 - k) * 0.35, k, 1),
+                child: child,
+              );
+            },
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(color: Colors.black.withValues(alpha: 0.45), blurRadius: 18, offset: const Offset(0, 6)),
+                  if (on) BoxShadow(color: c.brand.withValues(alpha: 0.22), blurRadius: 16),
+                ],
+              ),
+              child: ClipOval(
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                  child: AnimatedContainer(
+                    duration: disable ? Duration.zero : const Duration(milliseconds: 220),
+                    width: _size,
+                    height: _size,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: on
+                            ? [Colors.white.withValues(alpha: 0.20), c.brand.withValues(alpha: 0.10)]
+                            : [Colors.white.withValues(alpha: 0.14), Colors.white.withValues(alpha: 0.04)],
+                      ),
+                      border: Border.all(color: Colors.white.withValues(alpha: on ? 0.28 : 0.16), width: 1),
+                    ),
+                    child: Stack(alignment: Alignment.center, children: [
+                      // A soft highlight across the top, like light on a glass bead.
+                      Positioned(
+                        top: 3,
+                        left: 9,
+                        right: 9,
+                        height: 13,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(99),
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [Colors.white.withValues(alpha: 0.22), Colors.white.withValues(alpha: 0)],
+                            ),
+                          ),
+                        ),
+                      ),
+                      AnimatedSwitcher(
+                        duration: disable ? Duration.zero : const Duration(milliseconds: 220),
+                        transitionBuilder: (child, a) => ScaleTransition(scale: a, child: FadeTransition(opacity: a, child: child)),
+                        child: Icon(
+                          mode == SongRepeat.one ? Icons.repeat_one_rounded : Icons.repeat_rounded,
+                          key: ValueKey(mode),
+                          size: 21,
+                          color: on ? c.brand : c.fg.withValues(alpha: 0.55),
+                        ),
+                      ),
+                    ]),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

@@ -357,7 +357,8 @@ class _CarouselPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final model = context.model;
     return ListView(padding: EdgeInsets.only(bottom: _bottomPad(context)), children: [
-      SizedBox(height: 452, child: _Carousel(songs: songs, initial: initial, onFocus: onFocus)),
+      // QA #81: tighter (was 452), so '내 Apple Music' / '내 Spotify' below shows more.
+      SizedBox(height: 424, child: _Carousel(songs: songs, initial: initial, onFocus: onFocus)),
       const SpotifyShelf(),
       RecommendRow(title: tr('이런 노래는 어때요?'), entries: model.recommendations(after: songs.first)),
       const MoreShelves(),
@@ -421,7 +422,7 @@ class _CarouselState extends State<_Carousel> with SingleTickerProviderStateMixi
 
     return LayoutBuilder(builder: (context, c) {
       final cx = c.maxWidth / 2;
-      const top = 28.0;
+      const top = 16.0;
       return GestureDetector(
         behavior: HitTestBehavior.translucent,
         onHorizontalDragStart: (d) {
@@ -442,7 +443,7 @@ class _CarouselState extends State<_Carousel> with SingleTickerProviderStateMixi
           Positioned(
             left: 28,
             right: 28,
-            top: top + plate + 22,
+            top: top + plate + 18,
             child: Opacity(
               opacity: (1 - (pos - pos.roundToDouble()).abs() * 1.6).clamp(0.0, 1.0),
               child: Column(children: [
@@ -453,8 +454,9 @@ class _CarouselState extends State<_Carousel> with SingleTickerProviderStateMixi
                 StatusBadge(songBadge(model, song)),
                 if (line != null) ...[
                   const SizedBox(height: 12),
+                  // One line, so the pager can sit close under it (QA #81).
                   Text('“${line.$1}”',
-                      maxLines: 2,
+                      maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.center,
                       style: TextStyle(fontSize: 14, height: 1.35, fontStyle: FontStyle.italic, color: t.textSecondary)),
