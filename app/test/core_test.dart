@@ -226,4 +226,22 @@ void main() {
     expect(LanguageGuess.detect('Hello there friend'), 'en');
     expect(LanguageGuess.isLikely('일어나 도시가', 'ko'), isTrue);
   });
+
+  test('a line the model gave back unchanged shows no translation; any change is shown', () {
+    expect(CollectionSnapshot.sameWords('Yeah, yeah!', 'yeah yeah'), isTrue);
+    expect(CollectionSnapshot.sameWords("And the game won't change, just the same old thing", "And the game won't change, it's just the same old thing"), isFalse);
+    expect(CollectionSnapshot.sameWords('Je ne regrette rien', 'I regret nothing'), isFalse);
+    expect(CollectionSnapshot.sameWords('', ''), isFalse);
+  });
+
+  test('only a line wholly in the target language skips the AI', () {
+    expect(LanguageGuess.isWhollyIn("I'll do that shit all with my team (Team)", 'en'), isTrue);
+    expect(LanguageGuess.isWhollyIn('Outside, 한 밤에 (한 밤에)', 'en'), isFalse);
+    expect(LanguageGuess.isWhollyIn('Preem-Preem-Preemo', 'en'), isFalse); // no English word to be sure
+    expect(LanguageGuess.isWhollyIn('Je ne regrette rien', 'en'), isFalse);
+    expect(LanguageGuess.isWhollyIn('Où est la gare', 'en'), isFalse);
+    expect(LanguageGuess.isWhollyIn('보고 싶다', 'ko'), isTrue);
+    expect(LanguageGuess.isWhollyIn('보고 싶다 baby', 'ko'), isFalse);
+    expect(LanguageGuess.isWhollyIn('会いたい', 'ja'), isFalse); // other languages: the model decides
+  });
 }

@@ -82,6 +82,7 @@ flutter:
     - assets/curated_shelves.json
     - assets/brand/
     - assets/onboarding/
+    - assets/dict/
     - assets/icons/
 
   # 디자인 토큰 font-family/base = SUIT. 노래 추가·가사 안내 화면에서 쓴다.

@@ -191,6 +191,17 @@ class TrackMatcher {
     return artistA == artistB || artistA.contains(artistB) || artistB.contains(artistA);
   }
 
+  /// Same primary artist and nearly the same length (within 4 s or 3 %), whatever the title: the
+  /// song the app just asked the music app for, shown under its title in another language
+  /// (삐딱하게 / CROOKED). Only for that song; a title alone would match other songs.
+  static bool sameArtistAndLength(TrackKey song, TrackKey playing) {
+    final a = song.duration, b = playing.duration;
+    if (a == null || b == null || (a - b).abs() > max(4.0, max(a, b) * 0.03)) return false;
+    final artistA = TrackNormalizer.normalize(TrackNormalizer.primaryArtist(song.artist));
+    final artistB = TrackNormalizer.normalize(TrackNormalizer.primaryArtist(playing.artist));
+    return artistA.isNotEmpty && (artistA == artistB || artistA.contains(artistB) || artistB.contains(artistA));
+  }
+
   /// How far a length may be off when the names match and no other song has them: the length
   /// from the song search (iTunes, LRCLIB) is often another release of the recording the music
   /// app plays (a video edit, a remaster), seconds longer or shorter.

@@ -20,6 +20,7 @@ class CollectionSnapshot {
   List<Translation> translations;
   List<ExplanationRecord> explanations;
   List<Phrase> phrases;
+  List<SavedWord> words;
   List<ListenSession> sessions;
 
   CollectionSnapshot({
@@ -28,12 +29,14 @@ class CollectionSnapshot {
     List<Translation>? translations,
     List<ExplanationRecord>? explanations,
     List<Phrase>? phrases,
+    List<SavedWord>? words,
     List<ListenSession>? sessions,
   })  : songs = songs ?? [],
         lines = lines ?? [],
         translations = translations ?? [],
         explanations = explanations ?? [],
         phrases = phrases ?? [],
+        words = words ?? [],
         sessions = sessions ?? [];
 
   // ── Indexes ──
@@ -52,7 +55,7 @@ class CollectionSnapshot {
   void touch() => _version++;
 
   _Index get _idx {
-    final key = (_version, songs.length, lines.length, translations.length, phrases.length, explanations.length);
+    final key = (_version, songs.length, lines.length, translations.length, phrases.length, explanations.length, words.length);
     if (_index == null || _indexKey != key) {
       _index = _Index(this);
       _indexKey = key;
@@ -75,15 +78,26 @@ class CollectionSnapshot {
   /// Latest translation of a line for a target language, any engine.
   Translation? translation(String songID, int index, String target) => _idx.translation['$songID\u0000$index\u0000$target'];
 
-  /// Display text for a line's translation: copied lines show a dash (RQ-15).
+  /// Display text for a line's translation. Lines already in the target language (copied) show
+  /// nothing under them, like failed and missing ones; [translation] tells these apart.
   String? translationText(String songID, int index, String target) {
     final t = translation(songID, index, target);
-    if (t == null) return null;
-    return switch (t.outcome) {
-      Outcome.translated => t.text,
-      Outcome.copied => '—',
-      Outcome.failed => null,
-    };
+    final text = t?.outcome == Outcome.translated ? t?.text : null;
+    if (text == null) return null;
+    // A line already in the target language that the model wrote out again unchanged shows
+    // nothing either. Any change, however small, is the model's translation and is shown.
+    final l = line(songID, index);
+    if (l != null && sameWords(l.text, text)) return null;
+    return text;
+  }
+
+  static final _word = RegExp(r"[\p{L}\p{N}']+", unicode: true);
+
+  /// The same words in the same order; case and punctuation aside ("Yeah, yeah" = "yeah yeah").
+  static bool sameWords(String a, String b) {
+    List<String> words(String s) => [for (final m in _word.allMatches(s.toLowerCase())) m[0]!];
+    final x = words(a), y = words(b);
+    return x.isNotEmpty && x.length == y.length && Iterable.generate(x.length).every((i) => x[i] == y[i]);
   }
 
   /// 발음 shown above a line, when its translation came with one.
@@ -97,6 +111,9 @@ class CollectionSnapshot {
   ExplanationRecord? explanation(String songID, int index, String target) => _idx.explanation['$songID\u0000$index\u0000$target'];
 
   bool isSaved(String songID, int index) => _idx.saved.contains('$songID\u0000$index');
+
+  /// Whether this word or expression is in the word book (QA #124).
+  bool isWordSaved(String text) => _idx.words.contains(SavedWord.keyOf(text));
 
   Stats get stats => Stats(songs.length, songs.where((s) => s.isConquered).length, phrases.length);
 
@@ -203,6 +220,19 @@ class CollectionSnapshot {
     return true;
   }
 
+  /// Word book star (QA #124): saves [word], or removes the entry with the same text. Returns the
+  /// new saved state.
+  bool toggleWord(SavedWord word) {
+    final i = words.indexWhere((w) => w.key == word.key);
+    touch();
+    if (i >= 0) {
+      words.removeAt(i);
+      return false;
+    }
+    words.add(word);
+    return true;
+  }
+
   void cacheExplanation(ExplanationRecord r) {
     explanations.add(r);
     touch();
@@ -217,6 +247,7 @@ class CollectionSnapshot {
         'sessions': sessions.map((s) => s.toJson(c)).toList(),
         'songs': songs.map((s) => s.toJson(c)).toList(),
         'translations': translations.map((t) => t.toJson(c)).toList(),
+        'words': words.map((w) => w.toJson(c)).toList(),
       };
 
   factory CollectionSnapshot.fromJson(Map<String, dynamic> j, DateCodec c) {
@@ -228,6 +259,7 @@ class CollectionSnapshot {
       translations: list('translations').map((e) => Translation.fromJson(e, c)).toList(),
       explanations: list('explanations').map((e) => ExplanationRecord.fromJson(e, c)).toList(),
       phrases: list('phrases').map((e) => Phrase.fromJson(e, c)).toList(),
+      words: list('words').map((e) => SavedWord.fromJson(e, c)).toList(),
       sessions: list('sessions').map((e) => ListenSession.fromJson(e, c)).toList(),
     );
   }
@@ -243,6 +275,7 @@ class _Index {
   final translated = <String, Set<int>>{};
   final explanation = <String, ExplanationRecord>{};
   final saved = <String>{};
+  final words = <String>{};
 
   _Index(CollectionSnapshot c) {
     for (final s in c.songs) {
@@ -267,6 +300,9 @@ class _Index {
     }
     for (final p in c.phrases) {
       saved.add('${p.songID}\u0000${p.index}');
+    }
+    for (final w in c.words) {
+      words.add(w.key);
     }
   }
 }
@@ -324,6 +360,7 @@ class ImportReport {
   int songsAdded = 0;
   int songsUpdated = 0;
   int phrasesAdded = 0;
+  int wordsAdded = 0;
 }
 
 class ImportError implements Exception {
@@ -401,6 +438,13 @@ class CollectionMerger {
       if (!base.phrases.any((q) => q.songID == p.songID && q.index == p.index)) {
         base.phrases.add(p);
         report.phrasesAdded += 1;
+      }
+    }
+
+    for (final w in incoming.words) {
+      if (!base.words.any((b) => b.key == w.key)) {
+        base.words.add(w);
+        report.wordsAdded += 1;
       }
     }
 

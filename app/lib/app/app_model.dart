@@ -576,6 +576,9 @@ class AppModel extends ChangeNotifier {
   @override
   void dispose() {
     _bannerTimer?.cancel();
+    for (final t in _rateTimers.values) {
+      t.cancel();
+    }
     super.dispose();
   }
 
@@ -678,6 +681,9 @@ class AppModel extends ChangeNotifier {
   /// Engine id recorded for songs left untranslated because they are already in the target language.
   static const sameLanguageEngine = 'same-language';
 
+  /// Engine id for single lines kept as they are because they are already in the target language.
+  static const sameLanguageLineEngine = 'same-language-line';
+
   /// True when the song was not translated because its lyrics are already in the target language.
   /// 발음 for this song: its own toggle, else the default for new songs (마이페이지).
   bool readingOn(String songID) => collection.song(songID)?.showReading ?? settings.showReading;
@@ -691,6 +697,7 @@ class AppModel extends ChangeNotifier {
 
   void startTranslation(String songID, {TranslationEngine? forceEngine, bool skipSameLanguage = true}) {
     if (_jobs.containsKey(songID)) return;
+    _rateTimers.remove(songID)?.cancel();
     final engine = forceEngine ?? currentEngine();
     final lines = collection.linesFor(songID);
     final target = targetFor(songID);
@@ -705,6 +712,19 @@ class AppModel extends ChangeNotifier {
       });
       showBanner(AppBanner(tr('가사가 이미 {0}(이)라서 해석을 생략했어요.', [target.nativeName])));
       return;
+    }
+    // Lines wholly in the target language already are kept as they are, without asking the AI
+    // (fewer tokens); a line with even a little of another language is still translated.
+    final copy = [
+      for (final l in lines)
+        if (forceEngine == null && collection.translation(songID, l.index, target.code) == null && LanguageGuess.isWhollyIn(l.text, target.code)) l.index
+    ];
+    if (copy.isNotEmpty) {
+      _mutate((s) {
+        for (final i in copy) {
+          s.commit(Copied(i), songID: songID, target: target.code, engineID: sameLanguageLineEngine);
+        }
+      });
     }
     final done = collection.translations
         .where((t) => t.songID == songID && t.targetLanguage == targetFor(songID).code && t.outcome != Outcome.failed)
@@ -743,6 +763,23 @@ class AppModel extends ChangeNotifier {
     }
     final lines = collection.linesFor(songID).length;
     final ok = collection.translatedCount(songID, targetFor(songID).code);
+    // A rate limit that passes in a minute: wait as long as the provider asked, then go on with
+    // the lines still missing, a few times, instead of leaving the song failed.
+    if (error is LLMError && error.kind == LLMErrorKind.rateLimited && !error.isDailyLimit && ok < lines) {
+      final tries = _rateRetries[songID] = (_rateRetries[songID] ?? 0) + 1;
+      if (tries <= maxRateRetries) {
+        final wait = rateRetryWait(error.retryAfter);
+        _rateTimers.remove(songID)?.cancel();
+        _rateTimers[songID] = Timer(wait, () {
+          _rateTimers.remove(songID);
+          if (collection.song(songID) != null && !_jobs.containsKey(songID)) startTranslation(songID);
+        });
+        notifyListeners();
+        showBanner(AppBanner(tr('요청이 많아 {0}초 뒤에 이어서 번역해요.', ['${wait.inSeconds}'])));
+        return;
+      }
+    }
+    _rateRetries.remove(songID);
     _mutate((s) => s.updateSong(
         songID, (song) => song.status = (error == null && ok == lines) ? SongStatus.done : SongStatus.failed));
     if (error is LLMError) {
@@ -751,7 +788,18 @@ class AppModel extends ChangeNotifier {
     }
   }
 
-  bool isTranslating(String songID) => _jobs.containsKey(songID);
+  /// Songs waiting out a rate limit before their translation goes on, and how often each waited.
+  final _rateTimers = <String, Timer>{};
+  final _rateRetries = <String, int>{};
+  static const maxRateRetries = 6;
+
+  /// The provider's wait, at least 15 s and at most 2 minutes; 30 s when it did not say.
+  static Duration rateRetryWait(Duration? asked) {
+    final s = (asked?.inSeconds ?? 30) + 2;
+    return Duration(seconds: s.clamp(15, 120));
+  }
+
+  bool isTranslating(String songID) => _jobs.containsKey(songID) || _rateTimers.containsKey(songID);
 
   /// On relaunch only untranslated lines are processed (RQ-7).
   void _resumeUnfinishedJobs() {
@@ -788,6 +836,36 @@ class AppModel extends ChangeNotifier {
     _mutate((s) => saved = s.toggleSaved(songID, index));
     Haptics.light();
     return saved;
+  }
+
+  /// Word book star (QA #124) for a word or expression seen in a song's line. The line and its
+  /// translation are kept with the entry. Returns the new saved state.
+  bool toggleWord(String text, String meaning, {WordKind kind = WordKind.word, String? songID, int? index}) {
+    final line = songID != null && index != null ? collection.line(songID, index)?.text : null;
+    final translation = songID != null && index != null && !translationSkipped(songID)
+        ? collection.translationText(songID, index, targetFor(songID).code)
+        : null;
+    final song = songID != null ? collection.song(songID) : null;
+    var saved = false;
+    _mutate((s) => saved = s.toggleWord(SavedWord(
+        text: text.trim(),
+        meaning: meaning.trim(),
+        kind: kind,
+        songID: songID,
+        index: index,
+        line: line,
+        lineTranslation: translation,
+        songTitle: song?.title,
+        artist: song?.artist)));
+    Haptics.light();
+    return saved;
+  }
+
+  /// Puts back an entry removed from the word book (undo), as it was.
+  void restoreWord(SavedWord w) {
+    _mutate((s) {
+      if (!s.isWordSaved(w.text)) s.toggleWord(w);
+    });
   }
 
   void setConquered(String songID, bool conquered) {
@@ -2011,9 +2089,10 @@ class AppModel extends ChangeNotifier {
       final song = collection.song(p.songID);
       if (song == null || DateTime.now().difference(p.at) > const Duration(seconds: 20)) {
         _pendingStart = null;
-      } else if (TrackMatcher.sameNames(song.trackKey, snap.track)) {
+      } else if (TrackMatcher.sameNames(song.trackKey, snap.track) || TrackMatcher.sameArtistAndLength(song.trackKey, snap.track)) {
         // The song the app asked for: it is this song whatever length the music app's release
-        // has. Its id and length are kept so the lyrics follow it from now on.
+        // has, or whatever title it shows (CROOKED for 삐딱하게). Its id and length are kept so the
+        // lyrics follow it from now on.
         _pendingStart = null;
         _linkPlaying(song, snap);
         if (p.position > 1) from.seek(p.position);

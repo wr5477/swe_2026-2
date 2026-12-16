@@ -1,0 +1,3285 @@
+[
+ {
+  "word": "수천",
+  "translation": "We spent thousands of dollars trying all the technology available at the time",
+  "readings": [
+   {
+    "lemma": "수천",
+    "parts": [
+     "수천"
+    ],
+    "meaning": "thousands",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "달러를",
+  "translation": "We spent thousands of dollars trying all the technology available at the time",
+  "readings": [
+   {
+    "lemma": "달러",
+    "parts": [
+     "달러",
+     "를"
+    ],
+    "meaning": "dollar",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "들여",
+  "translation": "We spent thousands of dollars trying all the technology available at the time",
+  "readings": [
+   {
+    "lemma": "들이다",
+    "parts": [
+     "들이다",
+     "어"
+    ],
+    "meaning": "let someone in",
+    "matched": false
+   },
+   {
+    "lemma": "들",
+    "parts": [
+     "들",
+     "여"
+    ],
+    "meaning": "field",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "당시",
+  "translation": "We spent thousands of dollars trying all the technology available at the time",
+  "readings": [
+   {
+    "lemma": "당시",
+    "parts": [
+     "당시"
+    ],
+    "meaning": "at that time",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "나와",
+  "translation": "We spent thousands of dollars trying all the technology available at the time",
+  "readings": [
+   {
+    "lemma": "나오다",
+    "parts": [
+     "나오다",
+     "어"
+    ],
+    "meaning": "come out",
+    "matched": false
+   },
+   {
+    "lemma": "나",
+    "parts": [
+     "나",
+     "와"
+    ],
+    "meaning": "I",
+    "matched": false
+   },
+   {
+    "lemma": "나다",
+    "parts": [
+     "나다",
+     "오다",
+     "어"
+    ],
+    "meaning": "grow",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "있던",
+  "translation": "We spent thousands of dollars trying all the technology available at the time",
+  "readings": [
+   {
+    "lemma": "있다",
+    "parts": [
+     "있다",
+     "던"
+    ],
+    "meaning": "be",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "기술을",
+  "translation": "We spent thousands of dollars trying all the technology available at the time",
+  "readings": [
+   {
+    "lemma": "기술",
+    "parts": [
+     "기술",
+     "을"
+    ],
+    "meaning": "technology",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "다",
+  "translation": "We spent thousands of dollars trying all the technology available at the time",
+  "readings": [
+   {
+    "lemma": "다",
+    "parts": [
+     "다"
+    ],
+    "meaning": "all",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "써봤지만",
+  "translation": "We spent thousands of dollars trying all the technology available at the time",
+  "readings": [
+   {
+    "lemma": "쓰다",
+    "parts": [
+     "쓰다",
+     "보다",
+     "었 + 지만"
+    ],
+    "meaning": "write",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "어떤",
+  "translation": "but none of it was fast enough",
+  "readings": [
+   {
+    "lemma": "어떤",
+    "parts": [
+     "어떤"
+    ],
+    "meaning": "what",
+    "matched": false
+   },
+   {
+    "lemma": "어떻다",
+    "parts": [
+     "어떻다",
+     "은"
+    ],
+    "meaning": "such",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "것도",
+  "translation": "but none of it was fast enough",
+  "readings": [
+   {
+    "lemma": "것",
+    "parts": [
+     "것",
+     "도"
+    ],
+    "meaning": "something",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "충분히",
+  "translation": "but none of it was fast enough",
+  "readings": [
+   {
+    "lemma": "충분히",
+    "parts": [
+     "충분히"
+    ],
+    "meaning": "enough",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "빠르지",
+  "translation": "but none of it was fast enough",
+  "readings": [
+   {
+    "lemma": "빠르다",
+    "parts": [
+     "빠르다",
+     "지"
+    ],
+    "meaning": "fast",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "않았어요",
+  "translation": "but none of it was fast enough",
+  "readings": [
+   {
+    "lemma": "않다",
+    "parts": [
+     "않다",
+     "었 + 어요"
+    ],
+    "meaning": "do not",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "새로운",
+  "translation": "New features appeared, and free users can use them too",
+  "readings": [
+   {
+    "lemma": "새롭다",
+    "parts": [
+     "새롭다",
+     "은"
+    ],
+    "meaning": "new",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "기능이",
+  "translation": "New features appeared, and free users can use them too",
+  "readings": [
+   {
+    "lemma": "기능",
+    "parts": [
+     "기능",
+     "이"
+    ],
+    "meaning": "function",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "생겼고요",
+  "translation": "New features appeared, and free users can use them too",
+  "readings": [
+   {
+    "lemma": "생기다",
+    "parts": [
+     "생기다",
+     "었 + 고요"
+    ],
+    "meaning": "be formed",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "무료",
+  "translation": "New features appeared, and free users can use them too",
+  "readings": [
+   {
+    "lemma": "무료",
+    "parts": [
+     "무료"
+    ],
+    "meaning": "free",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "사용자도",
+  "translation": "New features appeared, and free users can use them too",
+  "readings": [
+   {
+    "lemma": "사용자",
+    "parts": [
+     "사용자",
+     "도"
+    ],
+    "meaning": "user",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "쓸",
+  "translation": "New features appeared, and free users can use them too",
+  "readings": [
+   {
+    "lemma": "쓰다",
+    "parts": [
+     "쓰다",
+     "을"
+    ],
+    "meaning": "use",
+    "matched": true
+   },
+   {
+    "lemma": "쓸다",
+    "parts": [
+     "쓸다",
+     "을"
+    ],
+    "meaning": "sweep",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "수",
+  "translation": "New features appeared, and free users can use them too",
+  "readings": [
+   {
+    "lemma": "수",
+    "parts": [
+     "수"
+    ],
+    "meaning": "way",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "있어요",
+  "translation": "New features appeared, and free users can use them too",
+  "readings": [
+   {
+    "lemma": "있다",
+    "parts": [
+     "있다",
+     "어요"
+    ],
+    "meaning": "be",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "이걸",
+  "translation": "Try placing this again, make it yourself and sell it",
+  "readings": [
+   {
+    "lemma": "이것",
+    "parts": [
+     "이것",
+     "을"
+    ],
+    "meaning": "this",
+    "matched": true
+   },
+   {
+    "lemma": "이거",
+    "parts": [
+     "이거",
+     "ㄹ"
+    ],
+    "meaning": "this",
+    "matched": true
+   },
+   {
+    "lemma": "이다",
+    "parts": [
+     "이다",
+     "걸"
+    ],
+    "meaning": "put on the head",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "다시",
+  "translation": "Try placing this again, make it yourself and sell it",
+  "readings": [
+   {
+    "lemma": "다시",
+    "parts": [
+     "다시"
+    ],
+    "meaning": "again",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "배치해",
+  "translation": "Try placing this again, make it yourself and sell it",
+  "readings": [
+   {
+    "lemma": "배치하다",
+    "parts": [
+     "배치하다",
+     "어"
+    ],
+    "meaning": "place",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "보고",
+  "translation": "Try placing this again, make it yourself and sell it",
+  "readings": [
+   {
+    "lemma": "보다",
+    "parts": [
+     "보다",
+     "고"
+    ],
+    "meaning": "see",
+    "matched": false
+   },
+   {
+    "lemma": "보고",
+    "parts": [
+     "보고"
+    ],
+    "meaning": "report",
+    "matched": false
+   },
+   {
+    "lemma": "보",
+    "parts": [
+     "보",
+     "이다 + 고"
+    ],
+    "meaning": "reservoir for irrigation",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "직접",
+  "translation": "Try placing this again, make it yourself and sell it",
+  "readings": [
+   {
+    "lemma": "직접",
+    "parts": [
+     "직접"
+    ],
+    "meaning": "direct relationship",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "만들어",
+  "translation": "Try placing this again, make it yourself and sell it",
+  "readings": [
+   {
+    "lemma": "만들다",
+    "parts": [
+     "만들다",
+     "어"
+    ],
+    "meaning": "make",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "가지고",
+  "translation": "Try placing this again, make it yourself and sell it",
+  "readings": [
+   {
+    "lemma": "가지다",
+    "parts": [
+     "가지다",
+     "고"
+    ],
+    "meaning": "have",
+    "matched": false
+   },
+   {
+    "lemma": "가지",
+    "parts": [
+     "가지",
+     "이다 + 고"
+    ],
+    "meaning": "eggplant",
+    "matched": false
+   },
+   {
+    "lemma": "가다",
+    "parts": [
+     "가다",
+     "지다",
+     "고"
+    ],
+    "meaning": "go",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "팔면",
+  "translation": "Try placing this again, make it yourself and sell it",
+  "readings": [
+   {
+    "lemma": "팔다",
+    "parts": [
+     "팔다",
+     "으면"
+    ],
+    "meaning": "sell",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "내",
+  "translation": "Listen to my song",
+  "readings": [
+   {
+    "lemma": "나",
+    "parts": [
+     "나",
+     "의"
+    ],
+    "meaning": "I",
+    "matched": false
+   },
+   {
+    "lemma": "내",
+    "parts": [
+     "내"
+    ],
+    "meaning": "I",
+    "matched": false
+   },
+   {
+    "lemma": "내다",
+    "parts": [
+     "내다",
+     "어"
+    ],
+    "meaning": "make",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "노래를",
+  "translation": "Listen to my song",
+  "readings": [
+   {
+    "lemma": "노래",
+    "parts": [
+     "노래",
+     "를"
+    ],
+    "meaning": "song",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "들어",
+  "translation": "Listen to my song",
+  "readings": [
+   {
+    "lemma": "듣다",
+    "parts": [
+     "듣다",
+     "어"
+    ],
+    "meaning": "listen to",
+    "matched": true
+   },
+   {
+    "lemma": "들다",
+    "parts": [
+     "들다",
+     "어"
+    ],
+    "meaning": "come in",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "줘",
+  "translation": "Listen to my song",
+  "readings": [
+   {
+    "lemma": "주다",
+    "parts": [
+     "주다",
+     "어"
+    ],
+    "meaning": "give",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "무거운",
+  "translation": "I lifted the heavy bag",
+  "readings": [
+   {
+    "lemma": "무겁다",
+    "parts": [
+     "무겁다",
+     "은"
+    ],
+    "meaning": "heavy",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "가방을",
+  "translation": "I lifted the heavy bag",
+  "readings": [
+   {
+    "lemma": "가방",
+    "parts": [
+     "가방",
+     "을"
+    ],
+    "meaning": "bag",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "들어",
+  "translation": "I lifted the heavy bag",
+  "readings": [
+   {
+    "lemma": "듣다",
+    "parts": [
+     "듣다",
+     "어"
+    ],
+    "meaning": "hear",
+    "matched": false
+   },
+   {
+    "lemma": "들다",
+    "parts": [
+     "들다",
+     "어"
+    ],
+    "meaning": "come in",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "올렸어",
+  "translation": "I lifted the heavy bag",
+  "readings": [
+   {
+    "lemma": "올리다",
+    "parts": [
+     "올리다",
+     "었 + 어"
+    ],
+    "meaning": "increase",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "너를",
+  "translation": "The moment I first saw you I fell in love",
+  "readings": [
+   {
+    "lemma": "너",
+    "parts": [
+     "너",
+     "를"
+    ],
+    "meaning": "you",
+    "matched": false
+   },
+   {
+    "lemma": "너르다",
+    "parts": [
+     "너르다",
+     "을"
+    ],
+    "meaning": "spacious",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "처음",
+  "translation": "The moment I first saw you I fell in love",
+  "readings": [
+   {
+    "lemma": "처음",
+    "parts": [
+     "처음"
+    ],
+    "meaning": "first",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "본",
+  "translation": "The moment I first saw you I fell in love",
+  "readings": [
+   {
+    "lemma": "보다",
+    "parts": [
+     "보다",
+     "은"
+    ],
+    "meaning": "see",
+    "matched": false
+   },
+   {
+    "lemma": "본",
+    "parts": [
+     "본"
+    ],
+    "meaning": "pattern",
+    "matched": false
+   },
+   {
+    "lemma": "보",
+    "parts": [
+     "보",
+     "ㄴ"
+    ],
+    "meaning": "reservoir for irrigation",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "순간",
+  "translation": "The moment I first saw you I fell in love",
+  "readings": [
+   {
+    "lemma": "순간",
+    "parts": [
+     "순간"
+    ],
+    "meaning": "moment",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "사랑에",
+  "translation": "The moment I first saw you I fell in love",
+  "readings": [
+   {
+    "lemma": "사랑",
+    "parts": [
+     "사랑",
+     "에"
+    ],
+    "meaning": "love",
+    "matched": true
+   },
+   {
+    "lemma": "사",
+    "parts": [
+     "사",
+     "랑 + 에"
+    ],
+    "meaning": "four",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "빠졌어",
+  "translation": "The moment I first saw you I fell in love",
+  "readings": [
+   {
+    "lemma": "빠지다",
+    "parts": [
+     "빠지다",
+     "었 + 어"
+    ],
+    "meaning": "sink down into",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "난",
+  "translation": "I'm still waiting for you",
+  "readings": [
+   {
+    "lemma": "나",
+    "parts": [
+     "나",
+     "ㄴ"
+    ],
+    "meaning": "I",
+    "matched": false
+   },
+   {
+    "lemma": "나다",
+    "parts": [
+     "나다",
+     "은"
+    ],
+    "meaning": "grow",
+    "matched": false
+   },
+   {
+    "lemma": "날다",
+    "parts": [
+     "날다",
+     "은"
+    ],
+    "meaning": "fly",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "아직도",
+  "translation": "I'm still waiting for you",
+  "readings": [
+   {
+    "lemma": "아직",
+    "parts": [
+     "아직",
+     "도"
+    ],
+    "meaning": "still",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "너를",
+  "translation": "I'm still waiting for you",
+  "readings": [
+   {
+    "lemma": "너",
+    "parts": [
+     "너",
+     "를"
+    ],
+    "meaning": "you",
+    "matched": false
+   },
+   {
+    "lemma": "너르다",
+    "parts": [
+     "너르다",
+     "을"
+    ],
+    "meaning": "spacious",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "기다리고",
+  "translation": "I'm still waiting for you",
+  "readings": [
+   {
+    "lemma": "기다리다",
+    "parts": [
+     "기다리다",
+     "고"
+    ],
+    "meaning": "wait",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "있어",
+  "translation": "I'm still waiting for you",
+  "readings": [
+   {
+    "lemma": "있다",
+    "parts": [
+     "있다",
+     "어"
+    ],
+    "meaning": "be",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "우리가",
+  "translation": "I remember the road we used to walk together",
+  "readings": [
+   {
+    "lemma": "우리",
+    "parts": [
+     "우리",
+     "가"
+    ],
+    "meaning": "we",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "함께",
+  "translation": "I remember the road we used to walk together",
+  "readings": [
+   {
+    "lemma": "함께",
+    "parts": [
+     "함께"
+    ],
+    "meaning": "together",
+    "matched": true
+   },
+   {
+    "lemma": "함",
+    "parts": [
+     "함",
+     "께"
+    ],
+    "meaning": "box",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "걷던",
+  "translation": "I remember the road we used to walk together",
+  "readings": [
+   {
+    "lemma": "걷다",
+    "parts": [
+     "걷다",
+     "던"
+    ],
+    "meaning": "walk",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "그",
+  "translation": "I remember the road we used to walk together",
+  "readings": [
+   {
+    "lemma": "그",
+    "parts": [
+     "그"
+    ],
+    "meaning": "he",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "길을",
+  "translation": "I remember the road we used to walk together",
+  "readings": [
+   {
+    "lemma": "길",
+    "parts": [
+     "길",
+     "을"
+    ],
+    "meaning": "road",
+    "matched": true
+   },
+   {
+    "lemma": "긷다",
+    "parts": [
+     "긷다",
+     "을"
+    ],
+    "meaning": "draw",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "기억해",
+  "translation": "I remember the road we used to walk together",
+  "readings": [
+   {
+    "lemma": "기억하다",
+    "parts": [
+     "기억하다",
+     "어"
+    ],
+    "meaning": "remember",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "눈물이",
+  "translation": "Even if tears come, I'll smile",
+  "readings": [
+   {
+    "lemma": "눈물",
+    "parts": [
+     "눈물",
+     "이"
+    ],
+    "meaning": "tear",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "나도",
+  "translation": "Even if tears come, I'll smile",
+  "readings": [
+   {
+    "lemma": "나",
+    "parts": [
+     "나",
+     "도"
+    ],
+    "meaning": "I",
+    "matched": false
+   },
+   {
+    "lemma": "나다",
+    "parts": [
+     "나다",
+     "어도"
+    ],
+    "meaning": "grow",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "웃을게",
+  "translation": "Even if tears come, I'll smile",
+  "readings": [
+   {
+    "lemma": "웃다",
+    "parts": [
+     "웃다",
+     "을게"
+    ],
+    "meaning": "smile",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "보고",
+  "translation": "I miss you, I miss you so much",
+  "readings": [
+   {
+    "lemma": "보다",
+    "parts": [
+     "보다",
+     "고"
+    ],
+    "meaning": "see",
+    "matched": false
+   },
+   {
+    "lemma": "보고",
+    "parts": [
+     "보고"
+    ],
+    "meaning": "report",
+    "matched": false
+   },
+   {
+    "lemma": "보",
+    "parts": [
+     "보",
+     "이다 + 고"
+    ],
+    "meaning": "reservoir for irrigation",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "싶다",
+  "translation": "I miss you, I miss you so much",
+  "readings": [
+   {
+    "lemma": "싶다",
+    "parts": [
+     "싶다"
+    ],
+    "meaning": "want to",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "너무",
+  "translation": "I miss you, I miss you so much",
+  "readings": [
+   {
+    "lemma": "너무",
+    "parts": [
+     "너무"
+    ],
+    "meaning": "too",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "보고",
+  "translation": "I miss you, I miss you so much",
+  "readings": [
+   {
+    "lemma": "보다",
+    "parts": [
+     "보다",
+     "고"
+    ],
+    "meaning": "see",
+    "matched": false
+   },
+   {
+    "lemma": "보고",
+    "parts": [
+     "보고"
+    ],
+    "meaning": "report",
+    "matched": false
+   },
+   {
+    "lemma": "보",
+    "parts": [
+     "보",
+     "이다 + 고"
+    ],
+    "meaning": "reservoir for irrigation",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "싶어",
+  "translation": "I miss you, I miss you so much",
+  "readings": [
+   {
+    "lemma": "싶다",
+    "parts": [
+     "싶다",
+     "어"
+    ],
+    "meaning": "want to",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "네가",
+  "translation": "The nights without you are so cold",
+  "readings": [
+   {
+    "lemma": "너",
+    "parts": [
+     "너",
+     "가"
+    ],
+    "meaning": "you",
+    "matched": false
+   },
+   {
+    "lemma": "네",
+    "parts": [
+     "네",
+     "가"
+    ],
+    "meaning": "you",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "없는",
+  "translation": "The nights without you are so cold",
+  "readings": [
+   {
+    "lemma": "없다",
+    "parts": [
+     "없다",
+     "는"
+    ],
+    "meaning": "non-existent",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "밤은",
+  "translation": "The nights without you are so cold",
+  "readings": [
+   {
+    "lemma": "밤",
+    "parts": [
+     "밤",
+     "은"
+    ],
+    "meaning": "night",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "너무",
+  "translation": "The nights without you are so cold",
+  "readings": [
+   {
+    "lemma": "너무",
+    "parts": [
+     "너무"
+    ],
+    "meaning": "too",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "추워",
+  "translation": "The nights without you are so cold",
+  "readings": [
+   {
+    "lemma": "춥다",
+    "parts": [
+     "춥다",
+     "어"
+    ],
+    "meaning": "cold",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "꿈이었으면",
+  "translation": "I wish it was a dream",
+  "readings": [
+   {
+    "lemma": "꿈",
+    "parts": [
+     "꿈",
+     "이다 + 었 + 으면"
+    ],
+    "meaning": "dream",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "좋겠어",
+  "translation": "I wish it was a dream",
+  "readings": [
+   {
+    "lemma": "좋다",
+    "parts": [
+     "좋다",
+     "겠 + 어"
+    ],
+    "meaning": "good",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "하늘을",
+  "translation": "I want to fly in the sky",
+  "readings": [
+   {
+    "lemma": "하늘",
+    "parts": [
+     "하늘",
+     "을"
+    ],
+    "meaning": "sky",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "날고",
+  "translation": "I want to fly in the sky",
+  "readings": [
+   {
+    "lemma": "날다",
+    "parts": [
+     "날다",
+     "고"
+    ],
+    "meaning": "fly",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "싶어",
+  "translation": "I want to fly in the sky",
+  "readings": [
+   {
+    "lemma": "싶다",
+    "parts": [
+     "싶다",
+     "어"
+    ],
+    "meaning": "want to",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "나는",
+  "translation": "I didn't know anything",
+  "readings": [
+   {
+    "lemma": "나",
+    "parts": [
+     "나",
+     "는"
+    ],
+    "meaning": "I",
+    "matched": false
+   },
+   {
+    "lemma": "나다",
+    "parts": [
+     "나다",
+     "는"
+    ],
+    "meaning": "grow",
+    "matched": false
+   },
+   {
+    "lemma": "날다",
+    "parts": [
+     "날다",
+     "는"
+    ],
+    "meaning": "fly",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "아무것도",
+  "translation": "I didn't know anything",
+  "readings": [
+   {
+    "lemma": "아무것",
+    "parts": [
+     "아무것",
+     "도"
+    ],
+    "meaning": "anything",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "몰랐어",
+  "translation": "I didn't know anything",
+  "readings": [
+   {
+    "lemma": "모르다",
+    "parts": [
+     "모르다",
+     "었 + 어"
+    ],
+    "meaning": "not know",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "모든",
+  "translation": "Everything will be okay",
+  "readings": [
+   {
+    "lemma": "모든",
+    "parts": [
+     "모든"
+    ],
+    "meaning": "every",
+    "matched": false
+   },
+   {
+    "lemma": "모드",
+    "parts": [
+     "모드",
+     "ㄴ"
+    ],
+    "meaning": "mode",
+    "matched": false
+   },
+   {
+    "lemma": "모",
+    "parts": [
+     "모",
+     "든"
+    ],
+    "meaning": "so-and-so",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "게",
+  "translation": "Everything will be okay",
+  "readings": [
+   {
+    "lemma": "것",
+    "parts": [
+     "것",
+     "이"
+    ],
+    "meaning": "something",
+    "matched": false
+   },
+   {
+    "lemma": "게",
+    "parts": [
+     "게"
+    ],
+    "meaning": "crab",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "다",
+  "translation": "Everything will be okay",
+  "readings": [
+   {
+    "lemma": "다",
+    "parts": [
+     "다"
+    ],
+    "meaning": "everything",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "괜찮아질",
+  "translation": "Everything will be okay",
+  "readings": [
+   {
+    "lemma": "괜찮다",
+    "parts": [
+     "괜찮다",
+     "지다",
+     "을"
+    ],
+    "meaning": "nice",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "거야",
+  "translation": "Everything will be okay",
+  "readings": [
+   {
+    "lemma": "거",
+    "parts": [
+     "거",
+     "야"
+    ],
+    "meaning": "thing",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "그대가",
+  "translation": "The love you gave me",
+  "readings": [
+   {
+    "lemma": "그대",
+    "parts": [
+     "그대",
+     "가"
+    ],
+    "meaning": "you (poetic)",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "내게",
+  "translation": "The love you gave me",
+  "readings": [
+   {
+    "lemma": "나",
+    "parts": [
+     "나",
+     "에게"
+    ],
+    "meaning": "I",
+    "matched": false
+   },
+   {
+    "lemma": "내다",
+    "parts": [
+     "내다",
+     "게"
+    ],
+    "meaning": "make",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "준",
+  "translation": "The love you gave me",
+  "readings": [
+   {
+    "lemma": "주다",
+    "parts": [
+     "주다",
+     "은"
+    ],
+    "meaning": "give",
+    "matched": false
+   },
+   {
+    "lemma": "줄다",
+    "parts": [
+     "줄다",
+     "은"
+    ],
+    "meaning": "shrink",
+    "matched": false
+   },
+   {
+    "lemma": "주",
+    "parts": [
+     "주",
+     "ㄴ"
+    ],
+    "meaning": "note",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "사랑",
+  "translation": "The love you gave me",
+  "readings": [
+   {
+    "lemma": "사랑",
+    "parts": [
+     "사랑"
+    ],
+    "meaning": "love",
+    "matched": true
+   },
+   {
+    "lemma": "사",
+    "parts": [
+     "사",
+     "랑"
+    ],
+    "meaning": "four",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "이",
+  "translation": "Will it be forgotten when this night passes",
+  "readings": [
+   {
+    "lemma": "이",
+    "parts": [
+     "이"
+    ],
+    "meaning": "this",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "밤이",
+  "translation": "Will it be forgotten when this night passes",
+  "readings": [
+   {
+    "lemma": "밤",
+    "parts": [
+     "밤",
+     "이"
+    ],
+    "meaning": "night",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "지나가면",
+  "translation": "Will it be forgotten when this night passes",
+  "readings": [
+   {
+    "lemma": "지나가다",
+    "parts": [
+     "지나가다",
+     "으면"
+    ],
+    "meaning": "pass",
+    "matched": true
+   },
+   {
+    "lemma": "지나다",
+    "parts": [
+     "지나다",
+     "가다",
+     "으면"
+    ],
+    "meaning": "pass",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "잊혀질까",
+  "translation": "Will it be forgotten when this night passes",
+  "readings": [
+   {
+    "lemma": "잊히다",
+    "parts": [
+     "잊히다",
+     "지다",
+     "을까"
+    ],
+    "meaning": "be forgotten",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "너의",
+  "translation": "I hear your voice",
+  "readings": [
+   {
+    "lemma": "너",
+    "parts": [
+     "너",
+     "의"
+    ],
+    "meaning": "you",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "목소리가",
+  "translation": "I hear your voice",
+  "readings": [
+   {
+    "lemma": "목소리",
+    "parts": [
+     "목소리",
+     "가"
+    ],
+    "meaning": "voice",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "들려",
+  "translation": "I hear your voice",
+  "readings": [
+   {
+    "lemma": "들리다",
+    "parts": [
+     "들리다",
+     "어"
+    ],
+    "meaning": "be heard",
+    "matched": false
+   },
+   {
+    "lemma": "들다",
+    "parts": [
+     "들다",
+     "으려"
+    ],
+    "meaning": "come in",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "멈추지",
+  "translation": "Don't stop, keep running",
+  "readings": [
+   {
+    "lemma": "멈추다",
+    "parts": [
+     "멈추다",
+     "지"
+    ],
+    "meaning": "stop doing",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "마",
+  "translation": "Don't stop, keep running",
+  "readings": [
+   {
+    "lemma": "말다",
+    "parts": [
+     "말다",
+     "어"
+    ],
+    "meaning": "stop",
+    "matched": true
+   },
+   {
+    "lemma": "마",
+    "parts": [
+     "마"
+    ],
+    "meaning": "yam",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "계속",
+  "translation": "Don't stop, keep running",
+  "readings": [
+   {
+    "lemma": "계속",
+    "parts": [
+     "계속"
+    ],
+    "meaning": "continuance",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "달려",
+  "translation": "Don't stop, keep running",
+  "readings": [
+   {
+    "lemma": "달리다",
+    "parts": [
+     "달리다",
+     "어"
+    ],
+    "meaning": "run",
+    "matched": true
+   },
+   {
+    "lemma": "달다",
+    "parts": [
+     "달다",
+     "으려"
+    ],
+    "meaning": "sweet",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "차가운",
+  "translation": "A cold wind blows in",
+  "readings": [
+   {
+    "lemma": "차갑다",
+    "parts": [
+     "차갑다",
+     "은"
+    ],
+    "meaning": "cold",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "바람이",
+  "translation": "A cold wind blows in",
+  "readings": [
+   {
+    "lemma": "바람",
+    "parts": [
+     "바람",
+     "이"
+    ],
+    "meaning": "wind",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "불어와",
+  "translation": "A cold wind blows in",
+  "readings": [
+   {
+    "lemma": "불어오다",
+    "parts": [
+     "불어오다",
+     "어"
+    ],
+    "meaning": "blow from",
+    "matched": true
+   },
+   {
+    "lemma": "불다",
+    "parts": [
+     "불다",
+     "오다",
+     "어"
+    ],
+    "meaning": "blow",
+    "matched": true
+   },
+   {
+    "lemma": "붇다",
+    "parts": [
+     "붇다",
+     "오다",
+     "어"
+    ],
+    "meaning": "swell up",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "별처럼",
+  "translation": "You who shine like a star",
+  "readings": [
+   {
+    "lemma": "별",
+    "parts": [
+     "별",
+     "처럼"
+    ],
+    "meaning": "star",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "빛나는",
+  "translation": "You who shine like a star",
+  "readings": [
+   {
+    "lemma": "빛나다",
+    "parts": [
+     "빛나다",
+     "는"
+    ],
+    "meaning": "shine",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "너",
+  "translation": "You who shine like a star",
+  "readings": [
+   {
+    "lemma": "너",
+    "parts": [
+     "너"
+    ],
+    "meaning": "you",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "아름다운",
+  "translation": "Your beautiful smile",
+  "readings": [
+   {
+    "lemma": "아름답다",
+    "parts": [
+     "아름답다",
+     "은"
+    ],
+    "meaning": "beautiful",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "너의",
+  "translation": "Your beautiful smile",
+  "readings": [
+   {
+    "lemma": "너",
+    "parts": [
+     "너",
+     "의"
+    ],
+    "meaning": "you",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "미소",
+  "translation": "Your beautiful smile",
+  "readings": [
+   {
+    "lemma": "미소",
+    "parts": [
+     "미소"
+    ],
+    "meaning": "smile",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "다시",
+  "translation": "Can't you come back again",
+  "readings": [
+   {
+    "lemma": "다시",
+    "parts": [
+     "다시"
+    ],
+    "meaning": "again",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "돌아올",
+  "translation": "Can't you come back again",
+  "readings": [
+   {
+    "lemma": "돌아오다",
+    "parts": [
+     "돌아오다",
+     "을"
+    ],
+    "meaning": "come back",
+    "matched": true
+   },
+   {
+    "lemma": "돌다",
+    "parts": [
+     "돌다",
+     "오다",
+     "을"
+    ],
+    "meaning": "go round",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "수",
+  "translation": "Can't you come back again",
+  "readings": [
+   {
+    "lemma": "수",
+    "parts": [
+     "수"
+    ],
+    "meaning": "way",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "없나요",
+  "translation": "Can't you come back again",
+  "readings": [
+   {
+    "lemma": "없다",
+    "parts": [
+     "없다",
+     "나요"
+    ],
+    "meaning": "non-existent",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "그때",
+  "translation": "Back then we were young",
+  "readings": [
+   {
+    "lemma": "그때",
+    "parts": [
+     "그때"
+    ],
+    "meaning": "then",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "우리는",
+  "translation": "Back then we were young",
+  "readings": [
+   {
+    "lemma": "우리",
+    "parts": [
+     "우리",
+     "는"
+    ],
+    "meaning": "we",
+    "matched": false
+   },
+   {
+    "lemma": "우리다",
+    "parts": [
+     "우리다",
+     "는"
+    ],
+    "meaning": "soak",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "어렸지",
+  "translation": "Back then we were young",
+  "readings": [
+   {
+    "lemma": "어리다",
+    "parts": [
+     "어리다",
+     "었 + 지"
+    ],
+    "meaning": "young",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "문을",
+  "translation": "Open the door and come in",
+  "readings": [
+   {
+    "lemma": "문",
+    "parts": [
+     "문",
+     "을"
+    ],
+    "meaning": "door",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "열고",
+  "translation": "Open the door and come in",
+  "readings": [
+   {
+    "lemma": "열다",
+    "parts": [
+     "열다",
+     "고"
+    ],
+    "meaning": "open",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "들어와",
+  "translation": "Open the door and come in",
+  "readings": [
+   {
+    "lemma": "들어오다",
+    "parts": [
+     "들어오다",
+     "어"
+    ],
+    "meaning": "come in",
+    "matched": true
+   },
+   {
+    "lemma": "들다",
+    "parts": [
+     "들다",
+     "오다",
+     "어"
+    ],
+    "meaning": "come in",
+    "matched": true
+   },
+   {
+    "lemma": "듣다",
+    "parts": [
+     "듣다",
+     "오다",
+     "어"
+    ],
+    "meaning": "hear",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "천천히",
+  "translation": "Let's walk slowly",
+  "readings": [
+   {
+    "lemma": "천천히",
+    "parts": [
+     "천천히"
+    ],
+    "meaning": "slowly",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "걸어가자",
+  "translation": "Let's walk slowly",
+  "readings": [
+   {
+    "lemma": "걸어가다",
+    "parts": [
+     "걸어가다",
+     "자"
+    ],
+    "meaning": "walk",
+    "matched": true
+   },
+   {
+    "lemma": "걷다",
+    "parts": [
+     "걷다",
+     "가다",
+     "자"
+    ],
+    "meaning": "walk",
+    "matched": true
+   },
+   {
+    "lemma": "걸다",
+    "parts": [
+     "걸다",
+     "가다",
+     "자"
+    ],
+    "meaning": "rich",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "마음이",
+  "translation": "My heart hurts so I can't sleep",
+  "readings": [
+   {
+    "lemma": "마음",
+    "parts": [
+     "마음",
+     "이"
+    ],
+    "meaning": "personality",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "아파서",
+  "translation": "My heart hurts so I can't sleep",
+  "readings": [
+   {
+    "lemma": "아프다",
+    "parts": [
+     "아프다",
+     "어서"
+    ],
+    "meaning": "hurting",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "잠을",
+  "translation": "My heart hurts so I can't sleep",
+  "readings": [
+   {
+    "lemma": "잠",
+    "parts": [
+     "잠",
+     "을"
+    ],
+    "meaning": "sleep",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "못",
+  "translation": "My heart hurts so I can't sleep",
+  "readings": [
+   {
+    "lemma": "못",
+    "parts": [
+     "못"
+    ],
+    "meaning": "not",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "자",
+  "translation": "My heart hurts so I can't sleep",
+  "readings": [
+   {
+    "lemma": "자다",
+    "parts": [
+     "자다",
+     "어"
+    ],
+    "meaning": "sleep",
+    "matched": true
+   },
+   {
+    "lemma": "자",
+    "parts": [
+     "자"
+    ],
+    "meaning": "ruler",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "지금",
+  "translation": "Enjoy this moment now",
+  "readings": [
+   {
+    "lemma": "지금",
+    "parts": [
+     "지금"
+    ],
+    "meaning": "now",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "이",
+  "translation": "Enjoy this moment now",
+  "readings": [
+   {
+    "lemma": "이",
+    "parts": [
+     "이"
+    ],
+    "meaning": "this",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "순간을",
+  "translation": "Enjoy this moment now",
+  "readings": [
+   {
+    "lemma": "순간",
+    "parts": [
+     "순간",
+     "을"
+    ],
+    "meaning": "moment",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "즐겨",
+  "translation": "Enjoy this moment now",
+  "readings": [
+   {
+    "lemma": "즐기다",
+    "parts": [
+     "즐기다",
+     "어"
+    ],
+    "meaning": "enjoy",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "네",
+  "translation": "I'll be by your side",
+  "readings": [
+   {
+    "lemma": "너",
+    "parts": [
+     "너",
+     "의"
+    ],
+    "meaning": "you",
+    "matched": false
+   },
+   {
+    "lemma": "네",
+    "parts": [
+     "네"
+    ],
+    "meaning": "you",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "곁에",
+  "translation": "I'll be by your side",
+  "readings": [
+   {
+    "lemma": "곁",
+    "parts": [
+     "곁",
+     "에"
+    ],
+    "meaning": "side",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "있을게",
+  "translation": "I'll be by your side",
+  "readings": [
+   {
+    "lemma": "있다",
+    "parts": [
+     "있다",
+     "을게"
+    ],
+    "meaning": "be",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "행복했었던",
+  "translation": "I miss the day when I was happy",
+  "readings": [
+   {
+    "lemma": "행복하다",
+    "parts": [
+     "행복하다",
+     "었 + 었 + 던"
+    ],
+    "meaning": "happy",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "그날이",
+  "translation": "I miss the day when I was happy",
+  "readings": [
+   {
+    "lemma": "그날",
+    "parts": [
+     "그날",
+     "이"
+    ],
+    "meaning": "that day",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "그리워",
+  "translation": "I miss the day when I was happy",
+  "readings": [
+   {
+    "lemma": "그립다",
+    "parts": [
+     "그립다",
+     "어"
+    ],
+    "meaning": "miss",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "결국엔",
+  "translation": "In the end everyone left",
+  "readings": [
+   {
+    "lemma": "결국",
+    "parts": [
+     "결국",
+     "에 + ㄴ"
+    ],
+    "meaning": "end",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "다",
+  "translation": "In the end everyone left",
+  "readings": [
+   {
+    "lemma": "다",
+    "parts": [
+     "다"
+    ],
+    "meaning": "all",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "떠나갔어",
+  "translation": "In the end everyone left",
+  "readings": [
+   {
+    "lemma": "떠나가다",
+    "parts": [
+     "떠나가다",
+     "었 + 어"
+    ],
+    "meaning": "leave",
+    "matched": false
+   },
+   {
+    "lemma": "떠나다",
+    "parts": [
+     "떠나다",
+     "가다",
+     "었 + 어"
+    ],
+    "meaning": "leave",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "가죽바지",
+  "translation": "I went outside wearing leather pants",
+  "readings": [
+   {
+    "lemma": "가죽바지",
+    "parts": [
+     "가죽",
+     "바지"
+    ],
+    "meaning": "skin + pants",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "입고",
+  "translation": "I went outside wearing leather pants",
+  "readings": [
+   {
+    "lemma": "입다",
+    "parts": [
+     "입다",
+     "고"
+    ],
+    "meaning": "wear",
+    "matched": true
+   },
+   {
+    "lemma": "입고",
+    "parts": [
+     "입고"
+    ],
+    "meaning": "warehousing",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "밖에",
+  "translation": "I went outside wearing leather pants",
+  "readings": [
+   {
+    "lemma": "밖",
+    "parts": [
+     "밖",
+     "에"
+    ],
+    "meaning": "outside",
+    "matched": true
+   },
+   {
+    "lemma": "밖에",
+    "parts": [
+     "밖에"
+    ],
+    "meaning": "A postpositional particle that means &quot;except for that&quot; or &quot;other than…",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "나갔어",
+  "translation": "I went outside wearing leather pants",
+  "readings": [
+   {
+    "lemma": "나가다",
+    "parts": [
+     "나가다",
+     "었 + 어"
+    ],
+    "meaning": "go out",
+    "matched": false
+   },
+   {
+    "lemma": "나다",
+    "parts": [
+     "나다",
+     "가다",
+     "었 + 어"
+    ],
+    "meaning": "grow",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "날씨가",
+  "translation": "The weather is really nice so I'm awfully sad",
+  "readings": [
+   {
+    "lemma": "날씨",
+    "parts": [
+     "날씨",
+     "가"
+    ],
+    "meaning": "weather",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "참",
+  "translation": "The weather is really nice so I'm awfully sad",
+  "readings": [
+   {
+    "lemma": "참",
+    "parts": [
+     "참"
+    ],
+    "meaning": "really",
+    "matched": true
+   },
+   {
+    "lemma": "차다",
+    "parts": [
+     "차다",
+     "음"
+    ],
+    "meaning": "be full",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "좋아서",
+  "translation": "The weather is really nice so I'm awfully sad",
+  "readings": [
+   {
+    "lemma": "좋다",
+    "parts": [
+     "좋다",
+     "어서"
+    ],
+    "meaning": "good",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "더럽게도",
+  "translation": "The weather is really nice so I'm awfully sad",
+  "readings": [
+   {
+    "lemma": "더럽다",
+    "parts": [
+     "더럽다",
+     "게도"
+    ],
+    "meaning": "dirty",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "슬퍼",
+  "translation": "The weather is really nice so I'm awfully sad",
+  "readings": [
+   {
+    "lemma": "슬프다",
+    "parts": [
+     "슬프다",
+     "어"
+    ],
+    "meaning": "sad",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "보고픈데",
+  "translation": "I want to see you but I can't",
+  "readings": [
+   {
+    "lemma": "보다",
+    "parts": [
+     "보다",
+     "고픈데"
+    ],
+    "meaning": "see",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "볼",
+  "translation": "I want to see you but I can't",
+  "readings": [
+   {
+    "lemma": "보다",
+    "parts": [
+     "보다",
+     "을"
+    ],
+    "meaning": "see",
+    "matched": true
+   },
+   {
+    "lemma": "볼",
+    "parts": [
+     "볼"
+    ],
+    "meaning": "cheek",
+    "matched": false
+   },
+   {
+    "lemma": "보",
+    "parts": [
+     "보",
+     "ㄹ"
+    ],
+    "meaning": "reservoir for irrigation",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "수",
+  "translation": "I want to see you but I can't",
+  "readings": [
+   {
+    "lemma": "수",
+    "parts": [
+     "수"
+    ],
+    "meaning": "way",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "없어",
+  "translation": "I want to see you but I can't",
+  "readings": [
+   {
+    "lemma": "없다",
+    "parts": [
+     "없다",
+     "어"
+    ],
+    "meaning": "non-existent",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "말도",
+  "translation": "That makes no sense, cut it out",
+  "readings": [
+   {
+    "lemma": "말",
+    "parts": [
+     "말",
+     "도"
+    ],
+    "meaning": "speech",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "안",
+  "translation": "That makes no sense, cut it out",
+  "readings": [
+   {
+    "lemma": "안",
+    "parts": [
+     "안"
+    ],
+    "meaning": "not",
+    "matched": false
+   },
+   {
+    "lemma": "알다",
+    "parts": [
+     "알다",
+     "은"
+    ],
+    "meaning": "know",
+    "matched": false
+   },
+   {
+    "lemma": "아",
+    "parts": [
+     "아",
+     "ㄴ"
+    ],
+    "meaning": "The name of the vowel &quot;ㅏ&quot; in the Korean alphabet.",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "돼",
+  "translation": "That makes no sense, cut it out",
+  "readings": [
+   {
+    "lemma": "되다",
+    "parts": [
+     "되다",
+     "어"
+    ],
+    "meaning": "become",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "집어쳐",
+  "translation": "That makes no sense, cut it out",
+  "readings": [
+   {
+    "lemma": "집어치우다",
+    "parts": [
+     "집어치우다",
+     "어"
+    ],
+    "meaning": "quit",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "잠시나마",
+  "translation": "For a moment I forgot you",
+  "readings": [
+   {
+    "lemma": "잠시",
+    "parts": [
+     "잠시",
+     "나마"
+    ],
+    "meaning": "moment",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "너를",
+  "translation": "For a moment I forgot you",
+  "readings": [
+   {
+    "lemma": "너",
+    "parts": [
+     "너",
+     "를"
+    ],
+    "meaning": "you",
+    "matched": false
+   },
+   {
+    "lemma": "너르다",
+    "parts": [
+     "너르다",
+     "을"
+    ],
+    "meaning": "spacious",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "잊었어",
+  "translation": "For a moment I forgot you",
+  "readings": [
+   {
+    "lemma": "잊다",
+    "parts": [
+     "잊다",
+     "었 + 어"
+    ],
+    "meaning": "forget",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "이",
+  "translation": "I'm not used to this road",
+  "readings": [
+   {
+    "lemma": "이",
+    "parts": [
+     "이"
+    ],
+    "meaning": "this",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "길이",
+  "translation": "I'm not used to this road",
+  "readings": [
+   {
+    "lemma": "길",
+    "parts": [
+     "길",
+     "이"
+    ],
+    "meaning": "road",
+    "matched": true
+   },
+   {
+    "lemma": "길이",
+    "parts": [
+     "길이"
+    ],
+    "meaning": "length",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "익숙치",
+  "translation": "I'm not used to this road",
+  "readings": [
+   {
+    "lemma": "익숙하다",
+    "parts": [
+     "익숙하다",
+     "지"
+    ],
+    "meaning": "trained",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "않아",
+  "translation": "I'm not used to this road",
+  "readings": [
+   {
+    "lemma": "않다",
+    "parts": [
+     "않다",
+     "어"
+    ],
+    "meaning": "do not",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "입꼬린",
+  "translation": "The corners of my mouth go up and I dance in the street",
+  "readings": [
+   {
+    "lemma": "입꼬리",
+    "parts": [
+     "입",
+     "꼬리",
+     "ㄴ"
+    ],
+    "meaning": "mouth + tail",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "올라가고",
+  "translation": "The corners of my mouth go up and I dance in the street",
+  "readings": [
+   {
+    "lemma": "올라가다",
+    "parts": [
+     "올라가다",
+     "고"
+    ],
+    "meaning": "go up",
+    "matched": true
+   },
+   {
+    "lemma": "오르다",
+    "parts": [
+     "오르다",
+     "가다",
+     "고"
+    ],
+    "meaning": "go up",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "거리서",
+  "translation": "The corners of my mouth go up and I dance in the street",
+  "readings": [
+   {
+    "lemma": "거리",
+    "parts": [
+     "거리",
+     "서"
+    ],
+    "meaning": "street",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "춤을",
+  "translation": "The corners of my mouth go up and I dance in the street",
+  "readings": [
+   {
+    "lemma": "춤",
+    "parts": [
+     "춤",
+     "을"
+    ],
+    "meaning": "dance",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "춰",
+  "translation": "The corners of my mouth go up and I dance in the street",
+  "readings": [
+   {
+    "lemma": "추다",
+    "parts": [
+     "추다",
+     "어"
+    ],
+    "meaning": "dance",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "그건",
+  "translation": "Even if it's all fiction, let it go",
+  "readings": [
+   {
+    "lemma": "그것",
+    "parts": [
+     "그것",
+     "은"
+    ],
+    "meaning": "that",
+    "matched": false
+   },
+   {
+    "lemma": "그거",
+    "parts": [
+     "그거",
+     "ㄴ"
+    ],
+    "meaning": "that",
+    "matched": false
+   },
+   {
+    "lemma": "그건",
+    "parts": [
+     "그건"
+    ],
+    "meaning": "that",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "다",
+  "translation": "Even if it's all fiction, let it go",
+  "readings": [
+   {
+    "lemma": "다",
+    "parts": [
+     "다"
+    ],
+    "meaning": "all",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "허구라",
+  "translation": "Even if it's all fiction, let it go",
+  "readings": [
+   {
+    "lemma": "허구",
+    "parts": [
+     "허구",
+     "이다 + 라"
+    ],
+    "meaning": "fiction",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "해도",
+  "translation": "Even if it's all fiction, let it go",
+  "readings": [
+   {
+    "lemma": "하다",
+    "parts": [
+     "하다",
+     "어도"
+    ],
+    "meaning": "do",
+    "matched": false
+   },
+   {
+    "lemma": "해",
+    "parts": [
+     "해",
+     "도"
+    ],
+    "meaning": "sun",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "놔",
+  "translation": "Even if it's all fiction, let it go",
+  "readings": [
+   {
+    "lemma": "놓다",
+    "parts": [
+     "놓다",
+     "어"
+    ],
+    "meaning": "let go",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "줘",
+  "translation": "Even if it's all fiction, let it go",
+  "readings": [
+   {
+    "lemma": "주다",
+    "parts": [
+     "주다",
+     "어"
+    ],
+    "meaning": "give",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "널",
+  "translation": "Rather than resent you, I blame myself",
+  "readings": [
+   {
+    "lemma": "너",
+    "parts": [
+     "너",
+     "ㄹ"
+    ],
+    "meaning": "you",
+    "matched": false
+   },
+   {
+    "lemma": "널",
+    "parts": [
+     "널"
+    ],
+    "meaning": "An abbreviated word for '너를' (you).",
+    "matched": false
+   },
+   {
+    "lemma": "널다",
+    "parts": [
+     "널다",
+     "을"
+    ],
+    "meaning": "hang out",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "원망하기보단",
+  "translation": "Rather than resent you, I blame myself",
+  "readings": [
+   {
+    "lemma": "원망하다",
+    "parts": [
+     "원망하다",
+     "기보단"
+    ],
+    "meaning": "resent",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "나를",
+  "translation": "Rather than resent you, I blame myself",
+  "readings": [
+   {
+    "lemma": "나",
+    "parts": [
+     "나",
+     "를"
+    ],
+    "meaning": "I",
+    "matched": false
+   },
+   {
+    "lemma": "나르다",
+    "parts": [
+     "나르다",
+     "을"
+    ],
+    "meaning": "carry",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "탓해",
+  "translation": "Rather than resent you, I blame myself",
+  "readings": [
+   {
+    "lemma": "탓하다",
+    "parts": [
+     "탓하다",
+     "어"
+    ],
+    "meaning": "lay blame on",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "숨",
+  "translation": "Even breathing is hard",
+  "readings": [
+   {
+    "lemma": "숨",
+    "parts": [
+     "숨"
+    ],
+    "meaning": "breath",
+    "matched": true
+   }
+  ]
+ },
+ {
+  "word": "쉬는",
+  "translation": "Even breathing is hard",
+  "readings": [
+   {
+    "lemma": "쉬다",
+    "parts": [
+     "쉬다",
+     "는"
+    ],
+    "meaning": "breathe",
+    "matched": true
+   },
+   {
+    "lemma": "쉬",
+    "parts": [
+     "쉬",
+     "는"
+    ],
+    "meaning": "shh",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "것조차도",
+  "translation": "Even breathing is hard",
+  "readings": [
+   {
+    "lemma": "것",
+    "parts": [
+     "것",
+     "조차 + 도"
+    ],
+    "meaning": "something",
+    "matched": false
+   }
+  ]
+ },
+ {
+  "word": "힘들어",
+  "translation": "Even breathing is hard",
+  "readings": [
+   {
+    "lemma": "힘들다",
+    "parts": [
+     "힘들다",
+     "어"
+    ],
+    "meaning": "hard",
+    "matched": true
+   }
+  ]
+ }
+]

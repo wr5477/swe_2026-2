@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:lyrics_translator/app/app_model.dart';
 import 'package:lyrics_translator/core/llm.dart';
 
 void main() {
@@ -122,6 +123,60 @@ void main() {
     expect(await e.complete(system: 's', user: 'u', maxTokens: 50), '{"x":1}');
     expect(asked, ['gemini-3.5-flash-lite']);
     expect(e.currentModel, 'gemini-3.5-flash-lite');
+  });
+
+  test('a rate limit (429) moves on to another model; a daily quota is told apart', () async {
+    Map limit(String quota, String delay) => {
+          'error': {
+            'code': 429,
+            'status': 'RESOURCE_EXHAUSTED',
+            'details': [
+              {
+                '@type': 'type.googleapis.com/google.rpc.QuotaFailure',
+                'violations': [
+                  {'quotaId': quota},
+                ],
+              },
+              {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': delay},
+            ],
+          },
+        };
+    final perMinute = GeminiEngine.rateLimit(jsonEncode(limit('GenerateRequestsPerMinutePerProjectPerModel-FreeTier', '37s')));
+    expect(perMinute.kind, LLMErrorKind.rateLimited);
+    expect(perMinute.retryAfter, const Duration(seconds: 37));
+    expect(perMinute.isDailyLimit, isFalse);
+    expect(perMinute.isRetryable, isTrue);
+    final perDay = GeminiEngine.rateLimit(jsonEncode(limit('GenerateRequestsPerDayPerProjectPerModel-FreeTier', '5s')));
+    expect(perDay.isDailyLimit, isTrue);
+    expect(perDay.isRetryable, isFalse);
+    expect(GeminiEngine.rateLimit('{}').retryAfter, isNull);
+
+    final asked = <String>[];
+    GeminiEngine.retryDelay = Duration.zero;
+    addTearDown(() => GeminiEngine.retryDelay = const Duration(seconds: 3));
+    var allLimited = false;
+    final e = GeminiEngine('k429', client: MockClient((r) async {
+      if (r.method == 'GET') return json(models(['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']));
+      final model = r.url.pathSegments.last.split(':').first;
+      asked.add(model);
+      if (model == 'gemini-3.5-flash-lite' || allLimited) return json(limit('GenerateRequestsPerMinutePerProjectPerModel-FreeTier', '20s'), 429);
+      return json(answer('{"x":1}'));
+    }));
+    expect(await e.complete(system: 's', user: 'u', maxTokens: 50), '{"x":1}');
+    expect(asked, ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']);
+    // Every model limited: one round only (the song job waits instead), with the provider's wait.
+    allLimited = true;
+    asked.clear();
+    await expectLater(e.complete(system: 's', user: 'u', maxTokens: 50),
+        throwsA(isA<LLMError>().having((x) => x.retryAfter, 'retryAfter', const Duration(seconds: 20))));
+    expect(asked.length, 2);
+  });
+
+  test('a song waits out a rate limit as long as asked, within bounds', () {
+    expect(AppModel.rateRetryWait(null), const Duration(seconds: 32));
+    expect(AppModel.rateRetryWait(const Duration(seconds: 3)), const Duration(seconds: 15));
+    expect(AppModel.rateRetryWait(const Duration(seconds: 37)), const Duration(seconds: 39));
+    expect(AppModel.rateRetryWait(const Duration(minutes: 10)), const Duration(seconds: 120));
   });
 
   test('a cut-off answer with no text is an error, not an empty success', () async {

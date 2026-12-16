@@ -10,6 +10,7 @@ import '../core/models.dart';
 import 'explain_loader.dart';
 import 'player_controls.dart';
 import 'song_actions.dart';
+import 'word_card.dart';
 
 /// Opens FG-07 as the prototype's sheet: opens at about two thirds (06-1), drag up for full (06-2).
 /// The player controls and the replay/save buttons stay fixed at the bottom.
@@ -52,7 +53,10 @@ class LineDetailView extends StatefulWidget {
 }
 
 class _LineDetailViewState extends State<LineDetailView> {
-  Explanation? explanation;
+  // A notifier, so an open word card sees the explanation when it arrives.
+  final _explanation = ValueNotifier<Explanation?>(null);
+  Explanation? get explanation => _explanation.value;
+  set explanation(Explanation? e) => _explanation.value = e;
   LLMError? error;
   bool isLoading = false;
 
@@ -60,6 +64,12 @@ class _LineDetailViewState extends State<LineDetailView> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  @override
+  void dispose() {
+    _explanation.dispose();
+    super.dispose();
   }
 
   Future<void> _load({TranslationEngine? engine}) async {
@@ -128,8 +138,16 @@ class _LineDetailViewState extends State<LineDetailView> {
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   const SizedBox(height: 4),
-                  SelectableText(line?.text ?? '',
-                      style: TextStyle(fontSize: 18, height: 24 / 18, fontWeight: FontWeight.w700, letterSpacing: -0.36, color: t.textPrimary)),
+                  // Words open a dictionary card (QA #124).
+                  TappableLine(
+                    text: line?.text ?? '',
+                    style: TextStyle(fontSize: 18, height: 24 / 18, fontWeight: FontWeight.w700, letterSpacing: -0.36, color: t.textPrimary),
+                    target: model.targetFor(widget.songID).code,
+                    translation: translation,
+                    songID: widget.songID,
+                    index: widget.index,
+                    explanation: _explanation,
+                  ),
                   if (translation != null) ...[
                     const SizedBox(height: 8),
                     Text(translation, style: TextStyle(fontSize: 14, height: 18 / 14, letterSpacing: -0.21, color: t.textSecondary)),
@@ -289,6 +307,23 @@ class _LineDetailViewState extends State<LineDetailView> {
         child: Align(alignment: Alignment.topCenter, child: ExplainLoader()),
       );
 
+  /// Saves the expression to the word book with the meaning it has in this line (QA #124).
+  Widget _wordStar(Expression x) {
+    final model = context.model;
+    final t = context.theme;
+    final saved = model.collection.isWordSaved(x.phrase);
+    return SizedBox(
+      width: 36,
+      height: 36,
+      child: IconButton(
+        padding: EdgeInsets.zero,
+        tooltip: saved ? tr('단어장에서 빼기') : tr('단어장에 저장'),
+        icon: Icon(saved ? Icons.star_rounded : Icons.star_outline_rounded, size: 22, color: saved ? t.brand : t.textTertiary),
+        onPressed: () => model.toggleWord(x.phrase, x.meaning, kind: WordKind.expression, songID: widget.songID, index: widget.index),
+      ),
+    );
+  }
+
   Widget _explanationBody(Explanation e) {
     final t = context.theme;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -298,12 +333,20 @@ class _LineDetailViewState extends State<LineDetailView> {
           Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             for (final (i, x) in e.expressions.indexed) ...[
               if (i > 0) const SizedBox(height: 20),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                decoration: BoxDecoration(color: t.marker, borderRadius: BorderRadius.circular(4)),
-                child: Text(x.phrase, style: TextStyle(fontSize: 16, height: 22 / 16, fontWeight: FontWeight.w700, letterSpacing: -0.24, color: t.brandInk)),
-              ),
-              const SizedBox(height: 8),
+              Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+                Expanded(
+                  child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                      decoration: BoxDecoration(color: t.marker, borderRadius: BorderRadius.circular(4)),
+                      child: Text(x.phrase, style: TextStyle(fontSize: 16, height: 22 / 16, fontWeight: FontWeight.w700, letterSpacing: -0.24, color: t.brandInk)),
+                    ),
+                    if (SavedWord.fullForm(x.phrase) case final full?) Text('= $full', style: TextStyle(fontSize: 14, color: t.textTertiary)),
+                  ]),
+                ),
+                _wordStar(x),
+              ]),
+              const SizedBox(height: 4),
               SelectableText(x.meaning, style: _body(t)),
             ],
           ]),

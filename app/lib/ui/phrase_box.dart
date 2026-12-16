@@ -8,7 +8,8 @@ import 'components.dart';
 import 'covers.dart';
 import 'line_detail.dart';
 
-/// FG-08 Phrase box (RQ-12, RQ-13 statistics). No share/export in MVP (FG-08 note).
+/// FG-08 Phrase box (RQ-12, RQ-13 statistics), with the word book beside it (QA #124): saved
+/// sentences in one tab, saved words and expressions in the other. No share/export in MVP.
 class PhraseBoxView extends StatefulWidget {
   const PhraseBoxView({super.key});
   @override
@@ -17,8 +18,25 @@ class PhraseBoxView extends StatefulWidget {
 
 enum _Sort { newest, bySong }
 
+enum _Tab { sentences, words }
+
 class _PhraseBoxViewState extends State<PhraseBoxView> {
   _Sort sort = _Sort.newest;
+  _Tab tab = _Tab.sentences;
+
+  List<SavedWord> _sortedWords(AppModel model) {
+    final list = [...model.collection.words];
+    switch (sort) {
+      case _Sort.newest:
+        list.sort((a, b) => b.savedAt.compareTo(a.savedAt));
+      case _Sort.bySong:
+        list.sort((a, b) {
+          final ta = a.songTitle ?? '', tb = b.songTitle ?? '';
+          return ta == tb ? (a.index ?? 0).compareTo(b.index ?? 0) : ta.compareTo(tb);
+        });
+    }
+    return list;
+  }
 
   List<Phrase> _sorted(AppModel model) {
     final list = [...model.collection.phrases];
@@ -40,14 +58,22 @@ class _PhraseBoxViewState extends State<PhraseBoxView> {
     final model = context.model;
     final t = context.theme;
     final phrases = _sorted(model);
+    final words = _sortedWords(model);
     return Scaffold(
-      appBar: AppBar(title: Text(tr('문장 저장함'))),
+      appBar: AppBar(title: Text(tr('저장함'))),
       body: ListView(padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + MediaQuery.paddingOf(context).bottom), children: [
         _statsCard(model),
         const SizedBox(height: 16),
+        _tabs(model),
+        const SizedBox(height: 16),
         Row(children: [_chip(tr('최신순'), _Sort.newest), const SizedBox(width: 8), _chip(tr('곡별'), _Sort.bySong)]),
         const SizedBox(height: 16),
-        if (phrases.isEmpty)
+        if (tab == _Tab.words)
+          if (words.isEmpty)
+            _empty(tr('해설의 ☆를 눌러 모르는 단어와 표현을 모아보세요.'))
+          else
+            for (final (i, w) in words.indexed) FadeIn(index: i, child: Padding(padding: const EdgeInsets.only(bottom: 12), child: _wordCard(model, w)))
+        else if (phrases.isEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 56),
             child: Column(children: [
@@ -77,8 +103,135 @@ class _PhraseBoxViewState extends State<PhraseBoxView> {
       decoration: BoxDecoration(color: t.surface, borderRadius: BorderRadius.circular(12)),
       child: Row(children: [
         stat('${s.phrases}', tr('저장한 문장')),
+        stat('${model.collection.words.length}', tr('저장한 단어')),
         stat('${s.songs}', tr('곡')),
         stat('${s.conquered}', tr('정복')),
+      ]),
+    );
+  }
+
+  Widget _empty(String text) {
+    final t = context.theme;
+    return Padding(
+      padding: const EdgeInsets.only(top: 56),
+      child: Column(children: [
+        Icon(Icons.star_outline_rounded, size: 40, color: t.textTertiary),
+        const SizedBox(height: 12),
+        Text(keepWords(text), textAlign: TextAlign.center, style: TextStyle(fontSize: 15, height: 1.45, color: t.textSecondary)),
+      ]),
+    );
+  }
+
+  /// Sentences | Words and expressions, as one segmented control.
+  Widget _tabs(AppModel model) {
+    final t = context.theme;
+    Widget seg(String title, int count, _Tab value) {
+      final on = tab == value;
+      return Expanded(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => setState(() => tab = value),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            padding: const EdgeInsets.symmetric(vertical: 9),
+            decoration: BoxDecoration(color: on ? t.surfaceRaised : Colors.transparent, borderRadius: BorderRadius.circular(8)),
+            alignment: Alignment.center,
+            child: Text('$title $count',
+                style: TextStyle(fontSize: 14, fontWeight: on ? FontWeight.w700 : FontWeight.w500, color: on ? t.textPrimary : t.textSecondary)),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(color: t.surface, borderRadius: BorderRadius.circular(10)),
+      child: Row(children: [
+        seg(tr('문장'), model.collection.phrases.length, _Tab.sentences),
+        seg(tr('단어/표현'), model.collection.words.length, _Tab.words),
+      ]),
+    );
+  }
+
+  /// A word book entry: the word and its meaning, then the line it came from (QA #124).
+  Widget _wordCard(AppModel model, SavedWord w) {
+    final t = context.theme;
+    final full = SavedWord.fullForm(w.text);
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(border: Border.all(color: t.stroke), borderRadius: BorderRadius.circular(12)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text.rich(TextSpan(children: [
+                TextSpan(text: w.text, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: t.textPrimary)),
+                if (full != null) TextSpan(text: '  = $full', style: TextStyle(fontSize: 14, color: t.textTertiary)),
+              ])),
+              if (w.meaning.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text(w.meaning, style: TextStyle(fontSize: 15, height: 1.4, color: t.textPrimary)),
+              ],
+            ]),
+          ),
+          SizedBox(
+            width: 36,
+            height: 36,
+            child: IconButton(
+              padding: EdgeInsets.zero,
+              tooltip: tr('저장 취소'),
+              icon: Icon(Icons.star_rounded, color: t.brand),
+              onPressed: () {
+                model.toggleWord(w.text, w.meaning, kind: w.kind, songID: w.songID, index: w.index);
+                ScaffoldMessenger.of(context)
+                  ..hideCurrentSnackBar()
+                  ..showSnackBar(SnackBar(
+                    duration: const Duration(seconds: 5),
+                    content: Text(tr('단어를 삭제했어요')),
+                    action: SnackBarAction(
+                      label: tr('실행 취소'),
+                      onPressed: () {
+                        if (!model.collection.isWordSaved(w.text)) model.restoreWord(w);
+                      },
+                    ),
+                  ));
+              },
+            ),
+          ),
+        ]),
+        if (w.line != null) ...[
+          const SizedBox(height: 12),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: t.surface, borderRadius: BorderRadius.circular(8)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(w.line!, style: TextStyle(fontSize: 14, height: 1.4, fontWeight: FontWeight.w600, color: t.textPrimary)),
+              if (w.lineTranslation != null) ...[
+                const SizedBox(height: 4),
+                Text(w.lineTranslation!, style: TextStyle(fontSize: 13, height: 1.4, color: t.textSecondary)),
+              ],
+            ]),
+          ),
+        ],
+        if (w.songTitle != null) ...[
+          const SizedBox(height: 10),
+          Row(children: [
+            SizedBox(
+              width: 18,
+              height: 18,
+              child: switch (model.collection.song(w.songID ?? '')?.coverPath) {
+                final cover? => CoverArt(path: cover, radius: 3),
+                _ => GeneratedCover(seed: w.songID ?? w.songTitle!, radius: 3),
+              },
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text('${w.songTitle} · ${w.artist ?? ''}',
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: t.textSecondary)),
+            ),
+          ]),
+        ],
       ]),
     );
   }

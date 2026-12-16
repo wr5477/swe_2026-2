@@ -33,6 +33,16 @@ void main() {
     expect(AppSettings.fromJson((AppSettings()..musicService = 'flo').toJson()).musicService, 'flo');
   });
 
+  test('the song the app started, under its title in another language (삐딱하게 / CROOKED)', () {
+    const ours = TrackKey(title: '삐딱하게', artist: 'G-DRAGON', duration: 224.8);
+    expect(TrackMatcher.sameNames(ours, const TrackKey(title: 'CROOKED', artist: 'G-DRAGON', duration: 225)), isFalse);
+    expect(TrackMatcher.sameArtistAndLength(ours, const TrackKey(title: 'CROOKED', artist: 'G-DRAGON', duration: 225)), isTrue);
+    expect(TrackMatcher.sameArtistAndLength(ours, const TrackKey(title: 'CROOKED', artist: 'G-DRAGON, 태양', duration: 222)), isTrue);
+    expect(TrackMatcher.sameArtistAndLength(ours, const TrackKey(title: 'ONE OF A KIND', artist: 'G-DRAGON', duration: 190)), isFalse);
+    expect(TrackMatcher.sameArtistAndLength(ours, const TrackKey(title: 'CROOKED', artist: 'BIGBANG', duration: 225)), isFalse);
+    expect(TrackMatcher.sameArtistAndLength(ours, const TrackKey(title: 'CROOKED', artist: 'G-DRAGON')), isFalse);
+  });
+
   group('a release of another length is still the song (lyrics no longer stall)', () {
     const playing = TrackKey(title: 'Yellow', artist: 'Coldplay', duration: 272);
     test('same names, 12 s longer, no other song by these names', () {

@@ -87,7 +87,14 @@ class LLMError implements Exception {
   final LLMErrorKind kind;
   final int? status;
   final String? detail;
-  const LLMError(this.kind, {this.status, this.detail});
+
+  /// How long the provider asked to wait (a 429's retry delay), when it said.
+  final Duration? retryAfter;
+  const LLMError(this.kind, {this.status, this.detail, this.retryAfter});
+
+  /// A rate limit that lasts until tomorrow (the free daily quota), not a minute.
+  bool get isDailyLimit => kind == LLMErrorKind.rateLimited && detail == dailyLimit;
+  static const dailyLimit = 'daily';
 
   static const missingAPIKey = LLMError(LLMErrorKind.missingAPIKey);
   static const invalidKey = LLMError(LLMErrorKind.invalidKey);
@@ -101,7 +108,7 @@ class LLMError implements Exception {
         LLMErrorKind.missingAPIKey => 'API 키를 먼저 입력해 주세요.',
         LLMErrorKind.invalidKey => 'API 키가 올바르지 않아요. 키를 다시 확인해 주세요.',
         LLMErrorKind.outOfCredit => 'API 계정의 크레딧이 부족해요.',
-        LLMErrorKind.rateLimited => '요청이 많아 잠시 후 다시 시도해요.',
+        LLMErrorKind.rateLimited => isDailyLimit ? '오늘 쓸 수 있는 AI 요청을 다 썼어요. 내일 다시 시도해 주세요.' : '요청이 많아 잠시 후 다시 시도해요.',
         LLMErrorKind.server => status == 503 || status == 504
             ? 'AI 서버가 지금 붐벼요. 잠시 후 다시 시도해 주세요 ($status).'
             : '일시적인 오류예요. 잠시 후 다시 시도해 주세요 ($status).',
@@ -111,7 +118,7 @@ class LLMError implements Exception {
         LLMErrorKind.unavailable => detail ?? '사용할 수 없어요.',
       };
 
-  bool get isRetryable => kind == LLMErrorKind.rateLimited || kind == LLMErrorKind.server;
+  bool get isRetryable => (kind == LLMErrorKind.rateLimited && !isDailyLimit) || kind == LLMErrorKind.server;
 
   @override
   String toString() => 'LLMError($kind, $status, $detail)';
@@ -326,6 +333,31 @@ class OutputValidator {
 /// Cheap script-based guess used by the demo engine and on-device language detection (RQ-15).
 class LanguageGuess {
   static final _letter = RegExp(r'\p{L}', unicode: true);
+
+  static const _englishWords = {
+    'i', 'you', 'me', 'my', 'your', 'we', 'our', 'it', 'the', 'a', 'and', 'to', 'of', 'in', 'on', 'is', 'are',
+    'am', "i'm", "it's", "don't", 'with', 'for', 'all', 'that', 'this', 'just', 'so', 'no', 'not', 'be', 'do',
+    'get', 'got', 'can', 'what', 'when', 'love', 'baby', 'yeah', 'oh', 'like', 'up', 'out', 'go', 'know',
+  };
+
+  /// The whole line is already in [code], so no engine needs to see it: Korean with no other
+  /// letters, or English with no other letters and at least one common English word (a French or
+  /// Spanish line is plain ASCII too). A line with a little of another language, and every other
+  /// target language, goes to the model, which decides.
+  static bool isWhollyIn(String text, String code) {
+    final letters = text.runes.where((r) => _letter.hasMatch(String.fromCharCode(r))).toList();
+    if (letters.isEmpty) return false;
+    switch (code) {
+      case 'ko':
+        return letters.every((r) => r >= 0xAC00 && r <= 0xD7A3);
+      case 'en':
+        if (!letters.every((r) => r < 128)) return false;
+        final words = RegExp(r"[a-z']+").allMatches(text.toLowerCase().replaceAll('’', "'")).map((m) => m[0]!);
+        return words.any(_englishWords.contains);
+      default:
+        return false;
+    }
+  }
 
   static bool isLikely(String text, String code) {
     final letters = text.runes.where((r) => _letter.hasMatch(String.fromCharCode(r))).toList();
@@ -700,7 +732,7 @@ class GeminiEngine extends CloudChatEngine {
   static DateTime Function() now = DateTime.now;
 
   /// Pause before the second round when every model was busy.
-  static Duration retryDelay = const Duration(seconds: 3);
+  static Duration retryDelay = const Duration(milliseconds: 500);
 
   final String? _fixedModel;
 
@@ -781,8 +813,19 @@ class GeminiEngine extends CloudChatEngine {
     if (s >= 200 && s < 300) return;
     final body = utf8.decode(r.bodyBytes, allowMalformed: true);
     if (s == 401 || s == 403 || (s == 400 && body.contains('API_KEY_INVALID'))) throw LLMError.invalidKey;
-    if (s == 429) throw LLMError.rateLimited;
+    if (s == 429) throw rateLimit(body);
     throw LLMError(LLMErrorKind.server, status: s, detail: _message(body));
+  }
+
+  /// A 429 from Gemini: how long it asks to wait (RetryInfo "37s"), and whether the daily quota
+  /// ran out ("…PerDay…" quota id), which no wait of a minute fixes.
+  static LLMError rateLimit(String body) {
+    final delay = RegExp(r'"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"').firstMatch(body);
+    final daily = RegExp(r'PerDay', caseSensitive: false).hasMatch(body);
+    return LLMError(LLMErrorKind.rateLimited,
+        status: 429,
+        detail: daily ? LLMError.dailyLimit : null,
+        retryAfter: delay == null ? null : Duration(milliseconds: (double.parse(delay.group(1)!) * 1000).round()));
   }
 
   static String? _message(String body) {
@@ -804,11 +847,18 @@ class GeminiEngine extends CloudChatEngine {
 
   /// A model that cannot answer now: closed to this key (404), overloaded (500, 503, 504) or
   /// too slow. The next model is tried.
+  /// A rate limit (429) counts too: free quotas are per model, so another model may still answer.
   static bool _tryNext(LLMError e) =>
-      e.kind == LLMErrorKind.network || (e.kind == LLMErrorKind.server && const {404, 500, 503, 504}.contains(e.status));
+      e.kind == LLMErrorKind.network ||
+      e.kind == LLMErrorKind.rateLimited ||
+      (e.kind == LLMErrorKind.server && const {404, 500, 503, 504}.contains(e.status));
 
   void _rest(String model, LLMError e) {
-    final d = e.status == 404 ? const Duration(days: 1) : const Duration(minutes: 5);
+    final d = e.status == 404 || e.isDailyLimit
+        ? const Duration(days: 1)
+        : e.kind == LLMErrorKind.rateLimited
+            ? (e.retryAfter ?? const Duration(minutes: 1))
+            : const Duration(minutes: 5);
     (_resting[apiKey] ??= {})[model] = now().add(d);
   }
 
@@ -835,7 +885,8 @@ class GeminiEngine extends CloudChatEngine {
     // When every model is busy, wait a moment and go round once more before giving up.
     for (var round = 0; round < 2; round++) {
       if (round > 0) {
-        if (last == null || last.status == 404) break;
+        // Closed models and rate limits do not pass in half a second; the song job waits instead.
+        if (last == null || last.status == 404 || last.kind == LLMErrorKind.rateLimited) break;
         await Future<void>.delayed(retryDelay);
       }
       // Resting models go last instead of being dropped, so a key with only busy models still tries.
@@ -847,8 +898,11 @@ class GeminiEngine extends CloudChatEngine {
           return text;
         } on LLMError catch (e) {
           if (!_tryNext(e)) rethrow;
-          // Report the most telling failure: a busy model (503) over one that is closed (404).
-          if (last == null || last.status == 404) last = e;
+          // Report the most telling failure: a busy model (503) over one that is closed (404), and a
+          // rate limit that passes (the shortest wait) over one that lasts the day.
+          if (last == null || last.status == 404 || last.isDailyLimit || (e.kind == LLMErrorKind.rateLimited && last.kind == LLMErrorKind.rateLimited && (e.retryAfter ?? Duration.zero) < (last.retryAfter ?? Duration.zero))) {
+            last = e;
+          }
           if (_fixedModel == null) _rest(model, e);
           if (_working[apiKey] == model) _working.remove(apiKey);
         }

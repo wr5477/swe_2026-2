@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart' hide Route;
+import 'package:flutter/foundation.dart' show LicenseEntryWithLineBreaks, LicenseRegistry;
 import 'package:flutter/services.dart';
 
 import 'app/app_model.dart';
@@ -26,6 +27,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // Portrait only (QA #123): the screens are laid out for a phone held upright.
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+  _addDictionaryLicenses();
   final model = await AppModel.create();
   runApp(LyricsTranslatorApp(model: model));
   // Push notifications and usage numbers (QA #98); the first frame does not wait for them.
@@ -249,4 +251,15 @@ class _MainTabViewState extends State<MainTabView> with SingleTickerProviderStat
     };
     return MaterialPage(key: _keyFor(r, i), child: tabBar == null ? child : _withTabBar(child, tabBar()));
   }
+}
+
+/// The word-card dictionaries (QA #124) are built from data that asks to be credited.
+void _addDictionaryLicenses() {
+  LicenseRegistry.addLicense(() => Stream.fromIterable([
+        const LicenseEntryWithLineBreaks(['한국어기초사전 (Korean -> English word cards)'],
+            'Basic Korean Dictionary, National Institute of Korean Language (krdict.korean.go.kr). CC BY-SA 2.0 KR.'),
+        const LicenseEntryWithLineBreaks(['Wiktionary via kaikki.org (English -> Korean word cards)'],
+            'Wiktionary contributors, extracted by kaikki.org. CC BY-SA 4.0.'),
+        const LicenseEntryWithLineBreaks(['wordfreq (English word list)'], 'Robyn Speer, wordfreq. Data CC BY-SA 4.0.'),
+      ]));
 }

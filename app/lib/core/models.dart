@@ -365,6 +365,84 @@ class Phrase {
       );
 }
 
+/// What a word book entry is: one word (from the dictionary) or an expression (from a line's
+/// AI explanation). Both live in the same word book (QA #124).
+enum WordKind { word, expression }
+
+/// A word or expression saved to the word book (QA #124). It keeps its own text, meaning and the
+/// lyric line it came from, so it still shows after its song is edited or deleted.
+class SavedWord {
+  final String id;
+  final String text;
+  final String meaning;
+  final WordKind kind;
+  final String? songID;
+  final int? index;
+
+  /// The lyric line the word was saved from, its translation and its song, kept so the entry
+  /// can be studied with its sentence (not added to the sentence box).
+  final String? line;
+  final String? lineTranslation;
+  final String? songTitle;
+  final String? artist;
+  final DateTime savedAt;
+
+  SavedWord({
+    String? id,
+    required this.text,
+    required this.meaning,
+    this.kind = WordKind.word,
+    this.songID,
+    this.index,
+    this.line,
+    this.lineTranslation,
+    this.songTitle,
+    this.artist,
+    DateTime? savedAt,
+  })  : id = id ?? newUUID(),
+        savedAt = savedAt ?? DateTime.now();
+
+  /// One entry per word: case, spacing and punctuation do not make a new one.
+  static String keyOf(String text) =>
+      text.toLowerCase().replaceAll(RegExp(r"[^\p{L}\p{N}' ]", unicode: true), '').replaceAll(RegExp(r'\s+'), ' ').trim();
+
+  String get key => keyOf(text);
+
+  /// The written-out form of a sung word, or null: "fussin'" → "fussing".
+  static String? fullForm(String text) {
+    final m = RegExp(r"^(\p{L}+)in'$", unicode: true).firstMatch(text.trim());
+    return m == null ? null : '${m.group(1)}ing';
+  }
+
+  Map<String, dynamic> toJson(DateCodec c) => {
+        'id': id,
+        'text': text,
+        'meaning': meaning,
+        'kind': kind.name,
+        if (songID != null) 'songID': songID,
+        if (index != null) 'index': index,
+        if (line != null) 'line': line,
+        if (lineTranslation != null) 'lineTranslation': lineTranslation,
+        if (songTitle != null) 'songTitle': songTitle,
+        if (artist != null) 'artist': artist,
+        'savedAt': c.encode(savedAt),
+      };
+
+  factory SavedWord.fromJson(Map<String, dynamic> j, DateCodec c) => SavedWord(
+        id: j['id'] as String?,
+        text: '${j['text'] ?? ''}',
+        meaning: '${j['meaning'] ?? ''}',
+        kind: WordKind.values.firstWhere((k) => k.name == j['kind'], orElse: () => WordKind.word),
+        songID: j['songID'] as String?,
+        index: j['index'] as int?,
+        line: j['line'] as String?,
+        lineTranslation: j['lineTranslation'] as String?,
+        songTitle: j['songTitle'] as String?,
+        artist: j['artist'] as String?,
+        savedAt: c.decode(j['savedAt']),
+      );
+}
+
 /// One study session with the lyrics open; drives the mastery suggestion (RQ-13).
 class ListenSession {
   final String songID;

@@ -571,7 +571,11 @@ class _PlayerViewState extends State<PlayerView> with TickerProviderStateMixin {
     final seekable = mode == _Mode.linkedSynced && line.start != null && (model.isPlayingSong(song) || model.tapSynced(song));
     // With nothing to follow, a tap on a synced line starts tap to sync from it.
     final tapSync = mode == _Mode.studyOnly && line.start != null && song.lyricsType == LyricsType.synced;
-    final failed = model.collection.translation(id, line.index, target)?.outcome == Outcome.failed;
+    // A line whose translation failed, or that never got one because the whole song stopped (a
+    // rate limit before any line came back): both offer to try again.
+    final record = model.collection.translation(id, line.index, target);
+    final failed = !model.isTranslating(id) &&
+        (record?.outcome == Outcome.failed || (record == null && song.status == SongStatus.failed && !model.translationSkipped(id)));
     final saved = model.collection.isSaved(id, line.index);
 
     return Padding(
@@ -665,7 +669,7 @@ class _PlayerViewState extends State<PlayerView> with TickerProviderStateMixin {
                                         style: const TextStyle(fontSize: 12, color: PlayerPalette.placeholder, decoration: TextDecoration.underline, decorationColor: PlayerPalette.placeholder)),
                                   ),
                                 )
-                              : model.isTranslating(id)
+                              : model.isTranslating(id) && model.collection.translation(id, line.index, target) == null
                                   ? Padding(
                                       key: const ValueKey('w'),
                                       padding: const EdgeInsets.only(top: 4),
