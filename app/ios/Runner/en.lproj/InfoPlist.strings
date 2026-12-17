@@ -1,0 +1,2 @@
+"NSPhotoLibraryUsageDescription" = "Vinylo uses the photo you pick as an album cover. It is stored only on your device.";
+"NSAppleMusicUsageDescription" = "Vinylo reads the song you are playing in Apple Music and its position so the lyrics follow along, and lets you play, pause and skip from the lyrics screen.";
