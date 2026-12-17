@@ -14,6 +14,11 @@ import 'streak.dart';
 // LP coins (QA #108). The coin is a mini LP (design M4, assets/icons/lp_coin.svg); the sheet to get
 // more follows Duolingo's big, chunky cards.
 
+/// Top-ups (Premium, LP pack, ad) and coupons. Off on iOS: nothing is on sale there yet, so the cards
+/// would be an unfinished feature (App Store 2.1) and coupons a way around in-app purchase (3.1.1).
+/// Turn on when StoreKit purchases ship. LP still come from conquering songs and study streaks.
+bool get showsTopUp => !isIOS;
+
 /// "+ 노래 추가": the song search when an LP is left, else the sheet with ways to get one.
 void startAddSong(BuildContext context) {
   final model = context.readModel;
@@ -193,7 +198,8 @@ Widget _grabber(AppTheme t) => Center(
 /// Ways to get LP (the coin chip, or a song added with none left): Premium, a pack of 3, an ad,
 /// as big cards (Duolingo's look) that open straight away. They look ready but are a fake door
 /// test until payments open. With no LP left the sheet says so and also points to the quiz tab,
-/// where conquering a song gives one back (canvas: LP 부족 시트).
+/// where conquering a song gives one back (canvas: LP 부족 시트). On iOS ([showsTopUp] off) it only
+/// shows the free ways.
 Future<void> showCoinSheet(BuildContext context) {
   final outer = context;
   final model = context.readModel;
@@ -255,87 +261,94 @@ class _CoinSheet extends StatelessWidget {
         ),
         const SizedBox(height: 18),
         Text(
-          out ? tr('LP가 다 떨어졌어요') : tr('LP 충전'),
+          out
+              ? tr('LP가 다 떨어졌어요')
+              : showsTopUp
+              ? tr('LP 충전')
+              : tr('LP 받는 방법'),
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: t.textPrimary),
         ),
         const SizedBox(height: 24),
-        _Card(
-          premium: true,
-          onTap: () => open('premium'),
-          child: Column(
-            children: [
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                color: _gold,
-                child: const Text(
-                  'PREMIUM',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, fontStyle: FontStyle.italic, letterSpacing: 1.5, color: _ink),
+        if (showsTopUp) ...[
+          _Card(
+            premium: true,
+            onTap: () => open('premium'),
+            child: Column(
+              children: [
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  color: _gold,
+                  child: const Text(
+                    'PREMIUM',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, fontStyle: FontStyle.italic, letterSpacing: 1.5, color: _ink),
+                  ),
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 18),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const PremiumCoin(size: 64, halo: true),
-                    const SizedBox(width: 16),
-                    Text('Premium', style: label(22)),
-                  ],
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 18),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const PremiumCoin(size: 64, halo: true),
+                      const SizedBox(width: 16),
+                      Text('Premium', style: label(22)),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-        const SizedBox(height: 12),
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: _Card(
-                  onTap: () => open('coins_3'),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(10, 20, 10, 18),
-                    child: Column(
-                      children: [
-                        SizedBox(
-                          width: 76,
-                          height: 48,
-                          child: Stack(
-                            children: [for (var i = 0; i < 3; i++) Positioned(left: i * 14.0, top: 0, child: const LpCoin(size: 48, halo: true))],
+          const SizedBox(height: 12),
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: _Card(
+                    onTap: () => open('coins_3'),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(10, 20, 10, 18),
+                      child: Column(
+                        children: [
+                          SizedBox(
+                            width: 76,
+                            height: 48,
+                            child: Stack(
+                              children: [for (var i = 0; i < 3; i++) Positioned(left: i * 14.0, top: 0, child: const LpCoin(size: 48, halo: true))],
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 14),
-                        Text(tr('LP 3개 충전'), textAlign: TextAlign.center, style: label(16)),
-                      ],
+                          const SizedBox(height: 14),
+                          Text(tr('LP 3개 충전'), textAlign: TextAlign.center, style: label(16)),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _Card(
-                  onTap: () => open('ad'),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(10, 20, 10, 18),
-                    child: Column(
-                      children: [
-                        SizedBox(height: 48, child: Icon(Icons.play_circle_fill_rounded, size: 48, color: t.textPrimary)),
-                        const SizedBox(height: 14),
-                        Text(tr('광고 보고 LP 1개 받기'), textAlign: TextAlign.center, style: label(16)),
-                      ],
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _Card(
+                    onTap: () => open('ad'),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(10, 20, 10, 18),
+                      child: Column(
+                        children: [
+                          SizedBox(height: 48, child: Icon(Icons.play_circle_fill_rounded, size: 48, color: t.textPrimary)),
+                          const SizedBox(height: 14),
+                          Text(tr('광고 보고 LP 1개 받기'), textAlign: TextAlign.center, style: label(16)),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
+        ] else
+          const _FreeWays(),
         const SizedBox(height: 20),
-        if (out)
+        if (out || !showsTopUp)
           TextButton(
             onPressed: () {
               Navigator.pop(context);
@@ -653,6 +666,26 @@ class WalletPanel extends StatelessWidget {
           style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: t.textPrimary),
         ),
         const SizedBox(height: 8),
+        const _FreeWays(),
+        if (showsTopUp) ...[
+          const SizedBox(height: 12),
+          SecondaryButton(tr('쿠폰 입력'), icon: Icons.confirmation_number_outlined, onPressed: () => showCouponDialog(c)),
+        ],
+      ],
+    );
+  }
+}
+
+/// How LP come without paying: conquering songs and study streaks.
+class _FreeWays extends StatelessWidget {
+  const _FreeWays();
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.theme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
         for (final line in [
           tr('곡을 정복하면 LP 1개를 돌려받아요 (곡마다 한 번)'),
           tr('연속 학습 7일 · 14일 · 30일에 LP 1 · 2 · 3개 (한 번씩)'),
@@ -670,8 +703,6 @@ class WalletPanel extends StatelessWidget {
               ],
             ),
           ),
-        const SizedBox(height: 12),
-        SecondaryButton(tr('쿠폰 입력'), icon: Icons.confirmation_number_outlined, onPressed: () => showCouponDialog(c)),
       ],
     );
   }
